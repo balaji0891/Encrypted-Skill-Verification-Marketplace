@@ -32,6 +32,7 @@ export interface IStorage {
   
   getMatchesByProfileId(profileId: string): Promise<MatchWithDetails[]>;
   getMatchesByJobId(jobId: string): Promise<MatchWithDetails[]>;
+  getMatchesByUserId(userId: string, isEmployer: boolean): Promise<MatchWithDetails[]>;
   createMatch(match: InsertMatch): Promise<Match>;
   getAllMatches(): Promise<Match[]>;
 }
@@ -211,6 +212,42 @@ export class MemStorage implements IStorage {
         }
       }
     }
+    return matches;
+  }
+
+  async getMatchesByUserId(userId: string, isEmployer: boolean): Promise<MatchWithDetails[]> {
+    const matches: MatchWithDetails[] = [];
+    
+    if (isEmployer) {
+      const userJobs = await this.getJobsByUserId(userId);
+      const jobIds = new Set(userJobs.map(j => j.id));
+      
+      for (const match of this.matches.values()) {
+        if (jobIds.has(match.jobId)) {
+          const profile = await this.getProfile(match.profileId);
+          const job = await this.getJob(match.jobId);
+          
+          if (profile && job) {
+            const profileUser = await this.getUser(profile.userId);
+            const jobUser = await this.getUser(job.userId);
+            
+            if (profileUser && jobUser) {
+              matches.push({
+                ...match,
+                profile: { ...profile, user: profileUser },
+                job: { ...job, user: jobUser },
+              });
+            }
+          }
+        }
+      }
+    } else {
+      const userProfile = await this.getProfileByUserId(userId);
+      if (userProfile) {
+        return this.getMatchesByProfileId(userProfile.id);
+      }
+    }
+    
     return matches;
   }
 

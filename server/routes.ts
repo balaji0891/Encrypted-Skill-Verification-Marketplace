@@ -424,6 +424,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/matches/employer/:userId", async (req, res) => {
+    try {
+      const matches = await storage.getMatchesByUserId(req.params.userId, true);
+      res.json(matches);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch employer matches" });
+    }
+  });
+
   app.post("/api/matches/calculate", async (req, res) => {
     try {
       const profiles = await storage.getAllProfiles();
