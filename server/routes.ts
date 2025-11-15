@@ -172,8 +172,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!user) {
         user = await storage.createUser({ walletAddress, userType });
+        console.log(`Created new user: ${user.id}, type: ${user.userType}`);
       } else if (user.userType !== userType) {
+        console.log(`Updating user ${user.id} from ${user.userType} to ${userType}`);
         user = await storage.updateUserType(user.id, userType);
+        console.log(`User updated: ${user?.id}, new type: ${user?.userType}`);
+      } else {
+        console.log(`User ${user.id} already has correct type: ${user.userType}`);
       }
 
       res.json(user);
