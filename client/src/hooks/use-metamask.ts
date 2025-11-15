@@ -44,6 +44,29 @@ export function useMetaMask() {
 
     const ethereum = window.ethereum as MetaMaskEthereum;
 
+    const checkExistingConnection = async () => {
+      try {
+        const provider = getProvider();
+        if (!provider) return;
+
+        const accounts = await provider.send("eth_accounts", []);
+        if (accounts && accounts.length > 0) {
+          const network = await provider.getNetwork();
+          setState((prev) => ({
+            ...prev,
+            isConnected: true,
+            account: accounts[0],
+            chainId: `0x${network.chainId.toString(16)}`,
+            provider,
+          }));
+        }
+      } catch (error) {
+        console.error("Failed to check existing connection:", error);
+      }
+    };
+
+    checkExistingConnection();
+
     const handleAccountsChanged = (accounts: string[]) => {
       if (accounts.length === 0) {
         setState((prev) => ({
@@ -82,7 +105,7 @@ export function useMetaMask() {
       ethereum.removeListener?.("chainChanged", handleChainChanged);
       ethereum.removeListener?.("disconnect", handleDisconnect);
     };
-  }, []);
+  }, [getProvider]);
 
   const connect = useCallback(async () => {
     if (!window.ethereum) {
