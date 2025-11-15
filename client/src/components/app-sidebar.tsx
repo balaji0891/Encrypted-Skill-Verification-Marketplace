@@ -77,7 +77,7 @@ export function AppSidebar({ userType }: AppSidebarProps) {
       </SidebarContent>
       <SidebarFooter className="p-6">
         <div className="text-xs text-muted-foreground">
-          <p className="font-medium mb-1">Powered by Zama FHEVM</p>
+          <p className="font-medium mb-1">Powered by FHEVM</p>
           <p>All data is fully encrypted on-chain</p>
         </div>
       </SidebarFooter>

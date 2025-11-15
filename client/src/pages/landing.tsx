@@ -29,7 +29,7 @@ export default function Landing() {
               Confidential Skill Matching Platform
             </h2>
             <p className="text-xl text-muted-foreground leading-relaxed">
-              Match with freelancers or opportunities while keeping credentials fully encrypted on-chain using Zama's FHEVM technology
+              Match with freelancers or opportunities while keeping credentials fully encrypted on-chain using FHEVM technology
             </p>
           </div>
 
@@ -149,7 +149,7 @@ export default function Landing() {
 
       <footer className="border-t py-8 mt-16">
         <div className="container mx-auto px-6 text-center text-sm text-muted-foreground">
-          <p>Powered by Zama FHEVM • Confidential Smart Contracts on Ethereum Sepolia</p>
+          <p>Powered by FHEVM • Confidential Smart Contracts on Ethereum Sepolia</p>
         </div>
       </footer>
     </div>
