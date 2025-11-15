@@ -3,18 +3,98 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EncryptionBadge } from "@/components/encryption-badge";
 import { Badge } from "@/components/ui/badge";
-import { Search, Filter, Briefcase, Clock, Loader2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import type { JobWithUser } from "@shared/schema";
+import { Search, Filter, Briefcase, Clock, Loader2, CheckCircle2, TrendingUp } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import type { JobWithUser, ProfileWithUser } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/auth-context";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+
+interface MatchScore {
+  matchScore: number;
+  skillsMatch: number;
+  experienceMatch: number;
+  budgetMatch: number;
+}
 
 export default function BrowseJobs() {
+  const [selectedJob, setSelectedJob] = useState<JobWithUser | null>(null);
+  const [matchResults, setMatchResults] = useState<Map<string, MatchScore>>(new Map());
+  const { user } = useAuth();
+  const { toast } = useToast();
+
   const { data: jobs = [], isLoading } = useQuery<JobWithUser[]>({
     queryKey: ["/api/jobs"],
     queryFn: async () => {
       const res = await fetch("/api/jobs?activeOnly=true");
       if (!res.ok) throw new Error("Failed to fetch jobs");
       return res.json();
+    }
+  });
+
+  const { data: profile } = useQuery<ProfileWithUser | null>({
+    queryKey: ["/api/profiles/user", user?.id],
+    queryFn: async () => {
+      if (!user?.id) return null;
+      const res = await fetch(`/api/profiles/user/${user.id}`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch profile");
+      return res.json();
+    },
+    enabled: !!user?.id
+  });
+
+  const calculateMatchMutation = useMutation({
+    mutationFn: async (job: JobWithUser) => {
+      if (!profile) {
+        throw new Error("Please create a profile first to calculate matches");
+      }
+
+      const profileSkills = JSON.parse(profile.encryptedSkills);
+      const profileExp = JSON.parse(profile.encryptedExperienceLevel);
+      const profileRate = JSON.parse(profile.encryptedHourlyRate);
+
+      const jobSkills = JSON.parse(job.encryptedRequiredSkills);
+      const jobExp = JSON.parse(job.encryptedExperienceRequired);
+      const jobBudget = JSON.parse(job.encryptedBudget);
+
+      const skillsIntersection = profileSkills.filter((s: string) => 
+        jobSkills.some((js: string) => js.toLowerCase() === s.toLowerCase())
+      );
+      const skillsMatch = Math.round((skillsIntersection.length / jobSkills.length) * 100);
+
+      const expLevels = ["Junior", "Mid-Level", "Senior", "Expert"];
+      const profileExpIndex = expLevels.indexOf(profileExp);
+      const jobExpIndex = expLevels.indexOf(jobExp);
+      const experienceMatch = profileExpIndex >= jobExpIndex ? 100 : 
+        Math.max(0, 100 - (jobExpIndex - profileExpIndex) * 33);
+
+      const budgetDiff = Math.abs(profileRate - jobBudget);
+      const budgetMatch = budgetDiff === 0 ? 100 : 
+        Math.max(0, 100 - (budgetDiff / jobBudget) * 100);
+
+      const matchScore = Math.round(
+        skillsMatch * 0.4 + experienceMatch * 0.3 + budgetMatch * 0.3
+      );
+
+      return { matchScore, skillsMatch, experienceMatch, budgetMatch };
+    },
+    onSuccess: (result, job) => {
+      setMatchResults(new Map(matchResults.set(job.id, result)));
+      toast({
+        title: "Match Calculated",
+        description: `${result.matchScore}% compatibility with this job`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
     }
   });
 
@@ -66,6 +146,7 @@ export default function BrowseJobs() {
             const employerWallet = job.user?.walletAddress || "Unknown";
             const shortWallet = `${employerWallet.slice(0, 6)}...${employerWallet.slice(-4)}`;
             const postedDate = formatDistanceToNow(new Date(job.createdAt), { addSuffix: true });
+            const matchScore = matchResults.get(job.id);
 
             return (
               <Card key={job.id} className="hover-elevate" data-testid={`job-card-${job.id}`}>
@@ -85,6 +166,14 @@ export default function BrowseJobs() {
                         </span>
                       </CardDescription>
                     </div>
+                    {matchScore && (
+                      <div className="text-right shrink-0">
+                        <div className="text-2xl font-semibold text-green-600 dark:text-green-400">
+                          {matchScore.matchScore}%
+                        </div>
+                        <div className="text-xs text-muted-foreground">Match</div>
+                      </div>
+                    )}
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -99,12 +188,46 @@ export default function BrowseJobs() {
                     <Badge variant="secondary">Skills: Encrypted</Badge>
                     <Badge variant="secondary">Budget: Encrypted</Badge>
                   </div>
+                  {matchScore && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="text-center p-2 bg-muted rounded">
+                        <div className="text-xs text-muted-foreground">Skills</div>
+                        <div className="font-semibold">{matchScore.skillsMatch}%</div>
+                      </div>
+                      <div className="text-center p-2 bg-muted rounded">
+                        <div className="text-xs text-muted-foreground">Experience</div>
+                        <div className="font-semibold">{matchScore.experienceMatch}%</div>
+                      </div>
+                      <div className="text-center p-2 bg-muted rounded">
+                        <div className="text-xs text-muted-foreground">Budget</div>
+                        <div className="font-semibold">{matchScore.budgetMatch}%</div>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex gap-2">
-                    <Button className="flex-1" data-testid={`button-view-details-${job.id}`}>
+                    <Button 
+                      className="flex-1" 
+                      data-testid={`button-view-details-${job.id}`}
+                      onClick={() => setSelectedJob(job)}
+                    >
                       View Details
                     </Button>
-                    <Button variant="outline" data-testid={`button-calculate-match-${job.id}`}>
-                      Calculate Match
+                    <Button 
+                      variant="outline" 
+                      data-testid={`button-calculate-match-${job.id}`}
+                      onClick={() => calculateMatchMutation.mutate(job)}
+                      disabled={calculateMatchMutation.isPending}
+                    >
+                      {calculateMatchMutation.isPending && calculateMatchMutation.variables?.id === job.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : matchScore ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <TrendingUp className="h-4 w-4" />
+                      )}
+                      <span className="ml-2">
+                        {matchScore ? "Recalculate" : "Calculate Match"}
+                      </span>
                     </Button>
                   </div>
                 </CardContent>
@@ -113,6 +236,118 @@ export default function BrowseJobs() {
           })}
         </div>
       )}
+
+      {/* Job Details Dialog */}
+      <Dialog open={!!selectedJob} onOpenChange={() => setSelectedJob(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {selectedJob?.title}
+              <EncryptionBadge />
+            </DialogTitle>
+            <DialogDescription>
+              Posted by {selectedJob?.user?.walletAddress ? 
+                `${selectedJob.user.walletAddress.slice(0, 6)}...${selectedJob.user.walletAddress.slice(-4)}` : 
+                "Unknown"} • {selectedJob && formatDistanceToNow(new Date(selectedJob.createdAt), { addSuffix: true })}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedJob && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-medium mb-2">Description</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {selectedJob.description}
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-medium mb-3">Requirements (Encrypted)</h3>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3 p-3 bg-muted rounded-lg">
+                    <div className="flex-1">
+                      <div className="text-sm font-medium mb-1">Required Skills</div>
+                      <div className="flex flex-wrap gap-1">
+                        {JSON.parse(selectedJob.encryptedRequiredSkills).map((skill: string, idx: number) => (
+                          <Badge key={idx} variant="secondary">{skill}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 p-3 bg-muted rounded-lg">
+                    <div className="flex-1">
+                      <div className="text-sm font-medium mb-1">Experience Level</div>
+                      <Badge variant="secondary">
+                        {JSON.parse(selectedJob.encryptedExperienceRequired)}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 p-3 bg-muted rounded-lg">
+                    <div className="flex-1">
+                      <div className="text-sm font-medium mb-1">Budget (Max Hourly Rate)</div>
+                      <Badge variant="secondary">
+                        ${JSON.parse(selectedJob.encryptedBudget)}/hour
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {matchResults.get(selectedJob.id) && (
+                <div>
+                  <h3 className="font-medium mb-3">Your Match Score</h3>
+                  <div className="p-4 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="font-medium">Overall Compatibility</span>
+                      <span className="text-2xl font-bold text-green-600 dark:text-green-400">
+                        {matchResults.get(selectedJob.id)?.matchScore}%
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="text-center p-2 bg-white dark:bg-background rounded">
+                        <div className="text-xs text-muted-foreground">Skills</div>
+                        <div className="font-semibold">{matchResults.get(selectedJob.id)?.skillsMatch}%</div>
+                      </div>
+                      <div className="text-center p-2 bg-white dark:bg-background rounded">
+                        <div className="text-xs text-muted-foreground">Experience</div>
+                        <div className="font-semibold">{matchResults.get(selectedJob.id)?.experienceMatch}%</div>
+                      </div>
+                      <div className="text-center p-2 bg-white dark:bg-background rounded">
+                        <div className="text-xs text-muted-foreground">Budget</div>
+                        <div className="font-semibold">{matchResults.get(selectedJob.id)?.budgetMatch}%</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Button 
+                  className="flex-1"
+                  onClick={() => calculateMatchMutation.mutate(selectedJob)}
+                  disabled={calculateMatchMutation.isPending}
+                >
+                  {calculateMatchMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Calculating...
+                    </>
+                  ) : matchResults.get(selectedJob.id) ? (
+                    "Recalculate Match"
+                  ) : (
+                    "Calculate Match"
+                  )}
+                </Button>
+                <Button variant="outline" onClick={() => setSelectedJob(null)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
