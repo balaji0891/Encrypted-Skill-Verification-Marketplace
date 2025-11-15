@@ -565,6 +565,134 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/applications", async (req, res) => {
+    try {
+      const { signature, message, nonce, walletAddress, dataHash, ...applicationData } = req.body;
+
+      if (!signature || !message || !nonce || !walletAddress || !dataHash) {
+        return res.status(400).json({ 
+          error: "Signature, message, nonce, walletAddress, and dataHash are required" 
+        });
+      }
+
+      if (!validateAndConsumeNonce(walletAddress, nonce)) {
+        return res.status(401).json({ error: "Invalid or expired nonce" });
+      }
+
+      const computedHash = hashData(applicationData);
+      if (computedHash !== dataHash) {
+        return res.status(401).json({ error: "Data integrity check failed" });
+      }
+
+      let recoveredAddress: string;
+      try {
+        recoveredAddress = verifyMessage(message, signature);
+        
+        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+          return res.status(401).json({ error: "Signature does not match wallet address" });
+        }
+
+        if (!message.includes(dataHash)) {
+          return res.status(401).json({ error: "Signature does not match data" });
+        }
+
+        const timestampMatch = message.match(/Timestamp: (\d+)/);
+        if (!timestampMatch) {
+          return res.status(401).json({ error: "Invalid signature format - missing timestamp" });
+        }
+
+        const timestamp = parseInt(timestampMatch[1]);
+        const now = Date.now();
+        
+        if (now - timestamp > 5 * 60 * 1000) {
+          return res.status(401).json({ error: "Signature expired" });
+        }
+      } catch (error) {
+        console.error("Signature verification error:", error);
+        return res.status(401).json({ error: "Invalid signature" });
+      }
+
+      const user = await storage.getUserByWallet(recoveredAddress);
+      if (!user) {
+        return res.status(401).json({ error: "Wallet not registered" });
+      }
+
+      if (user.userType !== "freelancer") {
+        return res.status(403).json({ error: "Only freelancers can apply to jobs" });
+      }
+
+      const profile = await storage.getProfileByUserId(user.id);
+      if (!profile) {
+        return res.status(400).json({ error: "Profile required to apply" });
+      }
+
+      const existingApplications = await storage.getApplicationsByProfileId(profile.id);
+      const alreadyApplied = existingApplications.some(app => app.jobId === applicationData.jobId);
+      
+      if (alreadyApplied) {
+        return res.status(400).json({ error: "You have already applied to this job" });
+      }
+
+      const application = await storage.createApplication({
+        profileId: profile.id,
+        jobId: applicationData.jobId,
+        encryptedProposedRate: applicationData.encryptedProposedRate,
+        encryptedTerms: applicationData.encryptedTerms,
+      });
+
+      res.json(application);
+    } catch (error) {
+      console.error("Application error:", error);
+      res.status(500).json({ error: "Failed to create application" });
+    }
+  });
+
+  app.get("/api/applications/profile/:profileId", async (req, res) => {
+    try {
+      const applications = await storage.getApplicationsByProfileId(req.params.profileId);
+      res.json(applications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch applications" });
+    }
+  });
+
+  app.get("/api/applications/job/:jobId", async (req, res) => {
+    try {
+      const applications = await storage.getApplicationsByJobId(req.params.jobId);
+      res.json(applications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch applications" });
+    }
+  });
+
+  app.put("/api/applications/:id/accept", async (req, res) => {
+    try {
+      const application = await storage.getApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
+      const updated = await storage.updateApplicationStatus(req.params.id, "accepted");
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to accept application" });
+    }
+  });
+
+  app.put("/api/applications/:id/reject", async (req, res) => {
+    try {
+      const application = await storage.getApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
+      const updated = await storage.updateApplicationStatus(req.params.id, "rejected");
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to reject application" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
