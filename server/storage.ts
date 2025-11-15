@@ -7,9 +7,15 @@ import {
   type InsertJob,
   type Match,
   type InsertMatch,
+  type Application,
+  type InsertApplication,
+  type Invoice,
+  type InsertInvoice,
   type ProfileWithUser,
   type JobWithUser,
   type MatchWithDetails,
+  type ApplicationWithDetails,
+  type InvoiceWithDetails,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 
@@ -36,6 +42,19 @@ export interface IStorage {
   getMatchesByUserId(userId: string, isEmployer: boolean): Promise<MatchWithDetails[]>;
   createMatch(match: InsertMatch): Promise<Match>;
   getAllMatches(): Promise<Match[]>;
+  
+  getApplication(id: string): Promise<Application | undefined>;
+  getApplicationsByProfileId(profileId: string): Promise<ApplicationWithDetails[]>;
+  getApplicationsByJobId(jobId: string): Promise<ApplicationWithDetails[]>;
+  createApplication(application: InsertApplication): Promise<Application>;
+  updateApplicationStatus(id: string, status: string): Promise<Application | undefined>;
+  
+  getInvoice(id: string): Promise<Invoice | undefined>;
+  getInvoicesByApplicationId(applicationId: string): Promise<Invoice[]>;
+  getInvoicesByProfileId(profileId: string): Promise<InvoiceWithDetails[]>;
+  getInvoicesByEmployerId(employerId: string): Promise<InvoiceWithDetails[]>;
+  createInvoice(invoice: InsertInvoice): Promise<Invoice>;
+  updateInvoiceStatus(id: string, status: string, transactionHash?: string): Promise<Invoice | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -43,12 +62,16 @@ export class MemStorage implements IStorage {
   private profiles: Map<string, Profile>;
   private jobs: Map<string, Job>;
   private matches: Map<string, Match>;
+  private applications: Map<string, Application>;
+  private invoices: Map<string, Invoice>;
 
   constructor() {
     this.users = new Map();
     this.profiles = new Map();
     this.jobs = new Map();
     this.matches = new Map();
+    this.applications = new Map();
+    this.invoices = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -278,6 +301,183 @@ export class MemStorage implements IStorage {
 
   async getAllMatches(): Promise<Match[]> {
     return Array.from(this.matches.values());
+  }
+
+  async getApplication(id: string): Promise<Application | undefined> {
+    return this.applications.get(id);
+  }
+
+  async getApplicationsByProfileId(profileId: string): Promise<ApplicationWithDetails[]> {
+    const applications: ApplicationWithDetails[] = [];
+    for (const application of Array.from(this.applications.values())) {
+      if (application.profileId === profileId) {
+        const profile = await this.getProfile(application.profileId);
+        const job = await this.getJob(application.jobId);
+        
+        if (profile && job) {
+          const profileUser = await this.getUser(profile.userId);
+          const jobUser = await this.getUser(job.userId);
+          
+          if (profileUser && jobUser) {
+            applications.push({
+              ...application,
+              profile: { ...profile, user: profileUser },
+              job: { ...job, user: jobUser },
+            });
+          }
+        }
+      }
+    }
+    return applications;
+  }
+
+  async getApplicationsByJobId(jobId: string): Promise<ApplicationWithDetails[]> {
+    const applications: ApplicationWithDetails[] = [];
+    for (const application of Array.from(this.applications.values())) {
+      if (application.jobId === jobId) {
+        const profile = await this.getProfile(application.profileId);
+        const job = await this.getJob(application.jobId);
+        
+        if (profile && job) {
+          const profileUser = await this.getUser(profile.userId);
+          const jobUser = await this.getUser(job.userId);
+          
+          if (profileUser && jobUser) {
+            applications.push({
+              ...application,
+              profile: { ...profile, user: profileUser },
+              job: { ...job, user: jobUser },
+            });
+          }
+        }
+      }
+    }
+    return applications;
+  }
+
+  async createApplication(insertApplication: InsertApplication): Promise<Application> {
+    const id = randomUUID();
+    const now = new Date();
+    const application: Application = {
+      ...insertApplication,
+      id,
+      status: insertApplication.status || "pending",
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.applications.set(id, application);
+    return application;
+  }
+
+  async updateApplicationStatus(id: string, status: string): Promise<Application | undefined> {
+    const application = this.applications.get(id);
+    if (!application) return undefined;
+
+    const updated: Application = {
+      ...application,
+      status,
+      updatedAt: new Date(),
+    };
+    this.applications.set(id, updated);
+    return updated;
+  }
+
+  async getInvoice(id: string): Promise<Invoice | undefined> {
+    return this.invoices.get(id);
+  }
+
+  async getInvoicesByApplicationId(applicationId: string): Promise<Invoice[]> {
+    return Array.from(this.invoices.values()).filter(
+      (invoice) => invoice.applicationId === applicationId
+    );
+  }
+
+  async getInvoicesByProfileId(profileId: string): Promise<InvoiceWithDetails[]> {
+    const invoices: InvoiceWithDetails[] = [];
+    
+    for (const invoice of Array.from(this.invoices.values())) {
+      const application = await this.getApplication(invoice.applicationId);
+      if (application && application.profileId === profileId) {
+        const profile = await this.getProfile(application.profileId);
+        const job = await this.getJob(application.jobId);
+        
+        if (profile && job) {
+          const profileUser = await this.getUser(profile.userId);
+          const jobUser = await this.getUser(job.userId);
+          
+          if (profileUser && jobUser) {
+            invoices.push({
+              ...invoice,
+              application: {
+                ...application,
+                profile: { ...profile, user: profileUser },
+                job: { ...job, user: jobUser },
+              },
+            });
+          }
+        }
+      }
+    }
+    return invoices;
+  }
+
+  async getInvoicesByEmployerId(employerId: string): Promise<InvoiceWithDetails[]> {
+    const invoices: InvoiceWithDetails[] = [];
+    const employerJobs = await this.getJobsByUserId(employerId);
+    const jobIds = new Set(employerJobs.map(j => j.id));
+    
+    for (const invoice of Array.from(this.invoices.values())) {
+      const application = await this.getApplication(invoice.applicationId);
+      if (application && jobIds.has(application.jobId)) {
+        const profile = await this.getProfile(application.profileId);
+        const job = await this.getJob(application.jobId);
+        
+        if (profile && job) {
+          const profileUser = await this.getUser(profile.userId);
+          const jobUser = await this.getUser(job.userId);
+          
+          if (profileUser && jobUser) {
+            invoices.push({
+              ...invoice,
+              application: {
+                ...application,
+                profile: { ...profile, user: profileUser },
+                job: { ...job, user: jobUser },
+              },
+            });
+          }
+        }
+      }
+    }
+    return invoices;
+  }
+
+  async createInvoice(insertInvoice: InsertInvoice): Promise<Invoice> {
+    const id = randomUUID();
+    const invoice: Invoice = {
+      ...insertInvoice,
+      id,
+      status: insertInvoice.status || "pending",
+      transactionHash: insertInvoice.transactionHash || null,
+      createdAt: new Date(),
+      paidAt: null,
+    };
+    this.invoices.set(id, invoice);
+    return invoice;
+  }
+
+  async updateInvoiceStatus(id: string, status: string, transactionHash?: string): Promise<Invoice | undefined> {
+    const invoice = this.invoices.get(id);
+    if (!invoice) return undefined;
+
+    const updated: Invoice = {
+      ...invoice,
+      status,
+      transactionHash: transactionHash || invoice.transactionHash,
+      paidAt: status === "paid" ? new Date() : invoice.paidAt,
+    };
+    this.invoices.set(id, updated);
+    return updated;
   }
 }
 
