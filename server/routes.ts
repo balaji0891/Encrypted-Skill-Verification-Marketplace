@@ -380,13 +380,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/jobs", async (req, res) => {
     try {
-      const data = insertJobSchema.parse(req.body);
+      const { signature, message, nonce, walletAddress, dataHash, ...jobData } = req.body;
+
+      if (!signature || !message || !nonce || !walletAddress || !dataHash) {
+        return res.status(400).json({ 
+          error: "Signature, message, nonce, walletAddress, and dataHash are required" 
+        });
+      }
+
+      if (!validateAndConsumeNonce(walletAddress, nonce)) {
+        return res.status(401).json({ 
+          error: "Invalid or expired nonce" 
+        });
+      }
+
+      const computedHash = hashData(jobData);
+      if (computedHash !== dataHash) {
+        return res.status(401).json({ 
+          error: "Data integrity check failed - data was modified after signing" 
+        });
+      }
+
+      try {
+        const recoveredAddress = verifyMessage(message, signature);
+        
+        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+          return res.status(401).json({ 
+            error: "Invalid signature" 
+          });
+        }
+
+        if (!message.includes(dataHash)) {
+          return res.status(401).json({ 
+            error: "Signature does not match data" 
+          });
+        }
+
+        const timestampMatch = message.match(/Timestamp: (\d+)/);
+        if (!timestampMatch) {
+          return res.status(401).json({ 
+            error: "Invalid signature format" 
+          });
+        }
+
+        const timestamp = parseInt(timestampMatch[1]);
+        const now = Date.now();
+        
+        if (now - timestamp > 5 * 60 * 1000) {
+          return res.status(401).json({ 
+            error: "Signature expired" 
+          });
+        }
+      } catch (error) {
+        return res.status(401).json({ 
+          error: "Invalid signature" 
+        });
+      }
+
+      const user = await storage.getUserByWallet(walletAddress);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      if (user.id !== jobData.userId) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+
+      const data = insertJobSchema.parse(jobData);
       const job = await storage.createJob(data);
       res.json(job);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
+      console.error("Job creation error:", error);
       res.status(500).json({ error: "Failed to create job" });
     }
   });

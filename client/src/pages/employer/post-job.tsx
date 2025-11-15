@@ -12,6 +12,8 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
+import { useTransaction } from "@/hooks/use-transaction";
+import { useMetaMask } from "@/hooks/use-metamask";
 import {
   Select,
   SelectContent,
@@ -24,6 +26,8 @@ export default function PostJob() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const metaMask = useMetaMask();
+  const { requestTransactionSignature, isRequesting } = useTransaction();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
@@ -44,9 +48,15 @@ export default function PostJob() {
 
   const createJobMutation = useMutation({
     mutationFn: async () => {
-      if (!user?.id) throw new Error("User not authenticated");
+      if (!user?.id) {
+        throw new Error("User not authenticated - please reconnect your wallet");
+      }
 
-      const jobData = {
+      if (!metaMask.account) {
+        throw new Error("Wallet not connected - please reconnect MetaMask");
+      }
+
+      const dataToSign = {
         userId: user.id,
         title,
         description,
@@ -56,21 +66,39 @@ export default function PostJob() {
         isActive: true,
       };
 
+      const action = "Post Job";
+      const jobDescription = `Title: ${title}\nSkills: ${skills.join(", ")}\nExperience: ${experienceRequired}\nBudget: $${maxBudget}/hr`;
+
+      const txSignature = await requestTransactionSignature(action, dataToSign, jobDescription);
+      if (!txSignature) {
+        throw new Error("Transaction signature cancelled or failed");
+      }
+
+      const jobData = {
+        ...dataToSign,
+        walletAddress: metaMask.account,
+        signature: txSignature.signature,
+        message: txSignature.message,
+        nonce: txSignature.nonce,
+        dataHash: txSignature.dataHash,
+      };
+
       const response = await apiRequest("POST", "/api/jobs", jobData);
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs/user", user?.id] });
       toast({
         title: "Job Posted",
         description: "Your encrypted job posting has been published successfully.",
       });
       setLocation("/employer/jobs");
     },
-    onError: () => {
+    onError: (error) => {
+      console.error("Job post error:", error);
       toast({
         title: "Post Failed",
-        description: "Failed to post job. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to post job. Please try again.",
         variant: "destructive",
       });
     },
@@ -253,18 +281,18 @@ export default function PostJob() {
         <Button 
           className="flex-1 gap-2" 
           onClick={handlePublish}
-          disabled={createJobMutation.isPending}
+          disabled={createJobMutation.isPending || isRequesting}
           data-testid="button-publish-job"
         >
-          {createJobMutation.isPending ? (
+          {(createJobMutation.isPending || isRequesting) ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Publishing...
+              {isRequesting ? "Requesting Signature..." : "Publishing..."}
             </>
           ) : (
             <>
               <Save className="h-4 w-4" />
-              Encrypt & Publish Job
+              Sign & Publish Job
             </>
           )}
         </Button>
