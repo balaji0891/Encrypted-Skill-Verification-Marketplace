@@ -401,12 +401,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      let recoveredAddress: string;
       try {
-        const recoveredAddress = verifyMessage(message, signature);
+        recoveredAddress = verifyMessage(message, signature);
         
         if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
           return res.status(401).json({ 
-            error: "Invalid signature" 
+            error: "Signature does not match provided wallet address" 
           });
         }
 
@@ -419,7 +420,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const timestampMatch = message.match(/Timestamp: (\d+)/);
         if (!timestampMatch) {
           return res.status(401).json({ 
-            error: "Invalid signature format" 
+            error: "Invalid signature format - missing timestamp" 
           });
         }
 
@@ -432,18 +433,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       } catch (error) {
+        console.error("Signature verification error:", error);
         return res.status(401).json({ 
           error: "Invalid signature" 
         });
       }
 
-      const user = await storage.getUserByWallet(walletAddress);
+      const user = await storage.getUserByWallet(recoveredAddress);
       if (!user) {
-        return res.status(401).json({ error: "User not found" });
+        return res.status(401).json({ error: "Wallet not registered" });
+      }
+
+      if (user.userType !== "employer") {
+        return res.status(403).json({ error: "Only employers can post jobs" });
       }
 
       if (user.id !== jobData.userId) {
-        return res.status(403).json({ error: "Unauthorized" });
+        return res.status(403).json({ 
+          error: "User ID mismatch - cannot create jobs for other users" 
+        });
       }
 
       const data = insertJobSchema.parse(jobData);
