@@ -693,6 +693,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/invoices", async (req, res) => {
+    try {
+      const { signature, message, nonce, walletAddress, dataHash, ...invoiceData } = req.body;
+
+      if (!signature || !message || !nonce || !walletAddress || !dataHash) {
+        return res.status(400).json({ 
+          error: "Signature, message, nonce, walletAddress, and dataHash are required" 
+        });
+      }
+
+      if (!validateAndConsumeNonce(walletAddress, nonce)) {
+        return res.status(401).json({ error: "Invalid or expired nonce" });
+      }
+
+      const computedHash = hashData(invoiceData);
+      if (computedHash !== dataHash) {
+        return res.status(401).json({ error: "Data integrity check failed" });
+      }
+
+      let recoveredAddress: string;
+      try {
+        recoveredAddress = verifyMessage(message, signature);
+        
+        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+          return res.status(401).json({ error: "Signature does not match wallet address" });
+        }
+
+        if (!message.includes(dataHash)) {
+          return res.status(401).json({ error: "Signature does not match data" });
+        }
+
+        const timestampMatch = message.match(/Timestamp: (\d+)/);
+        if (!timestampMatch) {
+          return res.status(401).json({ error: "Invalid signature format - missing timestamp" });
+        }
+
+        const timestamp = parseInt(timestampMatch[1]);
+        const now = Date.now();
+        
+        if (now - timestamp > 5 * 60 * 1000) {
+          return res.status(401).json({ error: "Signature expired" });
+        }
+      } catch (error) {
+        console.error("Signature verification error:", error);
+        return res.status(401).json({ error: "Invalid signature" });
+      }
+
+      const user = await storage.getUserByWallet(recoveredAddress);
+      if (!user) {
+        return res.status(401).json({ error: "Wallet not registered" });
+      }
+
+      if (user.userType !== "freelancer") {
+        return res.status(403).json({ error: "Only freelancers can create invoices" });
+      }
+
+      const application = await storage.getApplication(invoiceData.applicationId);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
+      if (application.status !== "accepted") {
+        return res.status(400).json({ error: "Can only create invoices for accepted applications" });
+      }
+
+      const profile = await storage.getProfileByUserId(user.id);
+      if (!profile || profile.id !== application.profileId) {
+        return res.status(403).json({ error: "Not authorized to create invoice for this application" });
+      }
+
+      const invoice = await storage.createInvoice({
+        applicationId: invoiceData.applicationId,
+        hours: invoiceData.hours,
+        description: invoiceData.description,
+        amount: invoiceData.amount,
+      });
+
+      res.json(invoice);
+    } catch (error) {
+      console.error("Invoice creation error:", error);
+      res.status(500).json({ error: "Failed to create invoice" });
+    }
+  });
+
+  app.get("/api/invoices/profile/:profileId", async (req, res) => {
+    try {
+      const invoices = await storage.getInvoicesByProfileId(req.params.profileId);
+      res.json(invoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  app.get("/api/invoices/employer/:employerId", async (req, res) => {
+    try {
+      const invoices = await storage.getInvoicesByEmployerId(req.params.employerId);
+      res.json(invoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  app.post("/api/invoices/:id/pay", async (req, res) => {
+    try {
+      const { transactionHash } = req.body;
+
+      if (!transactionHash) {
+        return res.status(400).json({ error: "Transaction hash is required" });
+      }
+
+      const invoice = await storage.getInvoice(req.params.id);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      if (invoice.status === "paid") {
+        return res.status(400).json({ error: "Invoice already paid" });
+      }
+
+      const updated = await storage.updateInvoiceStatus(req.params.id, "paid", transactionHash);
+      res.json(updated);
+    } catch (error) {
+      console.error("Payment error:", error);
+      res.status(500).json({ error: "Failed to process payment" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
