@@ -17,6 +17,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByWallet(walletAddress: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserType(id: string, userType: "freelancer" | "employer"): Promise<User | undefined>;
   
   getProfile(id: string): Promise<Profile | undefined>;
   getProfileByUserId(userId: string): Promise<Profile | undefined>;
@@ -69,6 +70,19 @@ export class MemStorage implements IStorage {
     };
     this.users.set(id, user);
     return user;
+  }
+
+  async updateUserType(id: string, userType: "freelancer" | "employer"): Promise<User | undefined> {
+    const user = this.users.get(id);
+    if (!user) {
+      return undefined;
+    }
+    const updated: User = {
+      ...user,
+      userType,
+    };
+    this.users.set(id, updated);
+    return updated;
   }
 
   async getProfile(id: string): Promise<Profile | undefined> {
