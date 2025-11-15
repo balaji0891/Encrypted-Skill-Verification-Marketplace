@@ -47,6 +47,29 @@ export const matches = pgTable("matches", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const applications = pgTable("applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  profileId: varchar("profile_id").notNull().references(() => profiles.id),
+  jobId: varchar("job_id").notNull().references(() => jobs.id),
+  encryptedProposedRate: text("encrypted_proposed_rate").notNull(),
+  encryptedTerms: text("encrypted_terms").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const invoices = pgTable("invoices", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  applicationId: varchar("application_id").notNull().references(() => applications.id),
+  hours: integer("hours").notNull(),
+  description: text("description").notNull(),
+  amount: text("amount").notNull(),
+  status: text("status").notNull().default("pending"),
+  transactionHash: text("transaction_hash"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  paidAt: timestamp("paid_at"),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
@@ -69,6 +92,18 @@ export const insertMatchSchema = createInsertSchema(matches).omit({
   createdAt: true,
 });
 
+export const insertApplicationSchema = createInsertSchema(applications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertInvoiceSchema = createInsertSchema(invoices).omit({
+  id: true,
+  createdAt: true,
+  paidAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -81,9 +116,22 @@ export type Job = typeof jobs.$inferSelect;
 export type InsertMatch = z.infer<typeof insertMatchSchema>;
 export type Match = typeof matches.$inferSelect;
 
+export type InsertApplication = z.infer<typeof insertApplicationSchema>;
+export type Application = typeof applications.$inferSelect;
+
+export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
+export type Invoice = typeof invoices.$inferSelect;
+
 export type ProfileWithUser = Profile & { user: User };
 export type JobWithUser = Job & { user: User };
 export type MatchWithDetails = Match & {
   profile: ProfileWithUser;
   job: JobWithUser;
+};
+export type ApplicationWithDetails = Application & {
+  profile: ProfileWithUser;
+  job: JobWithUser;
+};
+export type InvoiceWithDetails = Invoice & {
+  application: ApplicationWithDetails;
 };
