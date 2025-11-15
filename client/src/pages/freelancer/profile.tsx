@@ -64,15 +64,38 @@ export default function FreelancerProfile() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!user?.id) throw new Error("User not authenticated");
+      if (!user?.id) {
+        throw new Error("User not authenticated - please reconnect your wallet");
+      }
 
-      const profileData = {
+      if (!metaMask.account) {
+        throw new Error("Wallet not connected - please reconnect MetaMask");
+      }
+
+      const dataToSign = {
         userId: user.id,
         encryptedSkills: JSON.stringify(skills),
         encryptedExperienceLevel: JSON.stringify(experienceLevel),
         encryptedHourlyRate: JSON.stringify(Number(hourlyRate)),
         bio: bio || null,
         isPublished: true,
+      };
+
+      const action = profile ? "Update Profile" : "Create Profile";
+      const description = `Skills: ${skills.join(", ")}\nExperience: ${experienceLevel}\nRate: $${hourlyRate}/hr`;
+
+      const txSignature = await requestTransactionSignature(action, dataToSign, description);
+      if (!txSignature) {
+        throw new Error("Transaction signature cancelled or failed");
+      }
+
+      const profileData = {
+        ...dataToSign,
+        walletAddress: metaMask.account,
+        signature: txSignature.signature,
+        message: txSignature.message,
+        nonce: txSignature.nonce,
+        dataHash: txSignature.dataHash,
       };
 
       if (profile) {
@@ -273,18 +296,18 @@ export default function FreelancerProfile() {
         <Button 
           className="flex-1 gap-2" 
           onClick={handleSave} 
-          disabled={saveMutation.isPending}
+          disabled={saveMutation.isPending || isRequesting}
           data-testid="button-save-profile"
         >
-          {saveMutation.isPending ? (
+          {(saveMutation.isPending || isRequesting) ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Saving...
+              {isRequesting ? "Requesting Signature..." : "Saving..."}
             </>
           ) : (
             <>
               <Save className="h-4 w-4" />
-              Encrypt & Save Profile
+              Sign & Encrypt Profile
             </>
           )}
         </Button>
