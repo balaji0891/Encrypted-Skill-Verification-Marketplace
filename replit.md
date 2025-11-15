@@ -4,7 +4,7 @@
 A decentralized application demonstrating Fully Homomorphic Encryption (FHE) concepts for confidential skill verification and job matching. Built as an educational MVP showcasing FHEVM technology.
 
 ## Current Status
-**Phase 2: Blockchain Integration** - Enterprise-grade wallet authentication with real MetaMask integration
+**Phase 2: Blockchain Integration** - Complete transaction signing for all data operations
 
 ### Completed Features
 1. **Authentication & User Management**
@@ -17,6 +17,18 @@ A decentralized application demonstrating Fully Homomorphic Encryption (FHE) con
    - Dual user types: Freelancers and Employers
    - Persistent wallet sessions with re-authentication on page reload
 
+1.5. **Transaction Signing System** 🔐
+   - **Profile Operations**: Create/update require wallet signatures
+   - **Job Operations**: Posting requires cryptographic signatures
+   - **Security Features**:
+     - SHA-256 data hashing for integrity verification
+     - Nonce-based one-time transaction signatures
+     - Timestamp validation (5-minute window)
+     - Recovered address verification (prevents spoofing)
+     - User type validation (employers only for jobs)
+     - Data tampering detection
+   - **User Flow**: Fill form → Sign with MetaMask → Backend verifies → Data saved
+
 2. **Freelancer Features**
    - Profile creation with encrypted credentials
    - Skill listing (JSON-stringified as "encrypted" data)
@@ -25,11 +37,13 @@ A decentralized application demonstrating Fully Homomorphic Encryption (FHE) con
    - Profile publishing and editing
 
 3. **Employer Features**
-   - Job posting with encrypted requirements
+   - Job posting with encrypted requirements and transaction signing
    - Required skills specification
    - Experience level requirements
    - Budget/rate limits
    - Job activation/deactivation
+   - Real-time job listing from database (no mock data)
+   - View matched freelancer profiles with details
 
 4. **Matching Algorithm**
    - Multi-criteria matching (Skills 40%, Experience 30%, Budget 30%)
@@ -234,7 +248,7 @@ The platform uses enterprise-grade wallet-based authentication:
 
 1. **Simulated Encryption**: Uses JSON.stringify, not actual FHE
 2. **In-Memory Storage**: Data lost on server restart (including nonces)
-3. **No Transaction Signing**: Operations don't require wallet signatures yet
+3. **Job Updates Without Signatures**: Activate/deactivate doesn't require signatures yet
 4. **No Selective Decryption**: All matched data visible
 5. **No Messaging**: No communication between matched parties
 6. **No Reputation System**: No ratings or reviews
@@ -247,7 +261,8 @@ The platform uses enterprise-grade wallet-based authentication:
 - [x] Real MetaMask wallet connection
 - [x] Cryptographic signature authentication
 - [x] Nonce-based one-time authentication
-- [ ] Transaction signing for all operations (profile, job, match actions)
+- [x] Transaction signing for profile and job posting operations
+- [ ] Transaction signing for job updates and match actions
 - [ ] Smart contract integration preparation
 - [ ] Selective decryption UI with wallet consent
 - [ ] Payment/settlement foundation
@@ -295,4 +310,4 @@ This is an educational demonstration project. For production FHEVM implementatio
 ---
 
 **Last Updated**: November 15, 2025
-**Status**: Phase 2 - Blockchain Integration (Enterprise Auth Complete)
+**Status**: Phase 2 - Blockchain Integration (Transaction Signing Complete for Profiles & Jobs)
