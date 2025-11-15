@@ -31,7 +31,7 @@ export function WalletConnectDialog({ open, onOpenChange }: WalletConnectDialogP
     try {
       await connectWallet(userType);
       onOpenChange(false);
-      setLocation(`/${userType}/dashboard`);
+      setLocation(`/${userType}`);
     } catch (error) {
       console.error("Connection failed:", error);
     } finally {
