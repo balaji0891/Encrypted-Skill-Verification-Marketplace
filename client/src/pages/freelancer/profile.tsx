@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTransaction } from "@/hooks/use-transaction";
+import { useMetaMask } from "@/hooks/use-metamask";
 import type { Profile } from "@shared/schema";
 import {
   Select,
@@ -23,6 +25,8 @@ import {
 export default function FreelancerProfile() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const metaMask = useMetaMask();
+  const { requestTransactionSignature, isRequesting } = useTransaction();
   const [skills, setSkills] = useState<string[]>([]);
   const [newSkill, setNewSkill] = useState("");
   const [bio, setBio] = useState("");
@@ -60,15 +64,32 @@ export default function FreelancerProfile() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!user?.id) throw new Error("User not authenticated");
+      if (!user?.id || !metaMask.account) throw new Error("User not authenticated");
 
-      const profileData = {
+      const dataToSign = {
         userId: user.id,
         encryptedSkills: JSON.stringify(skills),
         encryptedExperienceLevel: JSON.stringify(experienceLevel),
         encryptedHourlyRate: JSON.stringify(Number(hourlyRate)),
         bio: bio || null,
         isPublished: true,
+      };
+
+      const action = profile ? "Update Profile" : "Create Profile";
+      const description = `Skills: ${skills.join(", ")}\nExperience: ${experienceLevel}\nRate: $${hourlyRate}/hr`;
+
+      const txSignature = await requestTransactionSignature(action, dataToSign, description);
+      if (!txSignature) {
+        throw new Error("Transaction signature required");
+      }
+
+      const profileData = {
+        ...dataToSign,
+        walletAddress: metaMask.account,
+        signature: txSignature.signature,
+        message: txSignature.message,
+        nonce: txSignature.nonce,
+        dataHash: txSignature.dataHash,
       };
 
       if (profile) {
@@ -86,10 +107,11 @@ export default function FreelancerProfile() {
         description: "Your encrypted profile has been saved successfully.",
       });
     },
-    onError: () => {
+    onError: (error) => {
+      console.error("Profile save error:", error);
       toast({
         title: "Save Failed",
-        description: "Failed to save profile. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to save profile. Please try again.",
         variant: "destructive",
       });
     },
@@ -268,13 +290,13 @@ export default function FreelancerProfile() {
         <Button 
           className="flex-1 gap-2" 
           onClick={handleSave} 
-          disabled={saveMutation.isPending}
+          disabled={saveMutation.isPending || isRequesting}
           data-testid="button-save-profile"
         >
-          {saveMutation.isPending ? (
+          {(saveMutation.isPending || isRequesting) ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Saving...
+              {isRequesting ? "Awaiting Signature..." : "Saving..."}
             </>
           ) : (
             <>
