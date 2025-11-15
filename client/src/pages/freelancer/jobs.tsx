@@ -3,45 +3,35 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EncryptionBadge } from "@/components/encryption-badge";
 import { Badge } from "@/components/ui/badge";
-import { Search, Filter, Briefcase, Clock } from "lucide-react";
+import { Search, Filter, Briefcase, Clock, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { JobWithUser } from "@shared/schema";
+import { formatDistanceToNow } from "date-fns";
 
 export default function BrowseJobs() {
-  const jobs = [
-    {
-      id: "1",
-      title: "Senior React Developer",
-      description: "Looking for an experienced React developer to build a modern web application with TypeScript and Next.js.",
-      company: "Employer 0x1234...5678",
-      postedDate: "2 days ago",
-      matchScore: 87,
-      applicants: 5,
-    },
-    {
-      id: "2",
-      title: "Blockchain Smart Contract Developer",
-      description: "Need a Solidity expert to develop and audit secure smart contracts for a DeFi protocol.",
-      company: "Employer 0x5678...9abc",
-      postedDate: "5 days ago",
-      matchScore: 76,
-      applicants: 3,
-    },
-    {
-      id: "3",
-      title: "Full Stack TypeScript Developer",
-      description: "Full stack developer needed for building a SaaS platform. Must have experience with React, Node.js, and PostgreSQL.",
-      company: "Employer 0x9abc...def0",
-      postedDate: "1 week ago",
-      matchScore: 64,
-      applicants: 8,
-    },
-  ];
+  const { data: jobs = [], isLoading } = useQuery<JobWithUser[]>({
+    queryKey: ["/api/jobs"],
+    queryFn: async () => {
+      const res = await fetch("/api/jobs?activeOnly=true");
+      if (!res.ok) throw new Error("Failed to fetch jobs");
+      return res.json();
+    }
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-semibold">Browse Jobs</h1>
         <p className="text-muted-foreground mt-2">
-          Explore opportunities and view your compatibility scores
+          Explore active job opportunities from employers
         </p>
       </div>
 
@@ -60,58 +50,69 @@ export default function BrowseJobs() {
         </Button>
       </div>
 
-      <div className="grid gap-6">
-        {jobs.map((job) => (
-          <Card key={job.id} className="hover-elevate" data-testid={`job-card-${job.id}`}>
-            <CardHeader>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 space-y-2">
+      {jobs.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+            <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-medium mb-2">No Active Jobs</h3>
+            <p className="text-sm text-muted-foreground max-w-sm">
+              There are no active job postings at the moment. Check back soon for new opportunities!
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-6">
+          {jobs.map((job) => {
+            const employerWallet = job.user?.walletAddress || "Unknown";
+            const shortWallet = `${employerWallet.slice(0, 6)}...${employerWallet.slice(-4)}`;
+            const postedDate = formatDistanceToNow(new Date(job.createdAt), { addSuffix: true });
+
+            return (
+              <Card key={job.id} className="hover-elevate" data-testid={`job-card-${job.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <CardTitle className="text-xl">{job.title}</CardTitle>
+                        <EncryptionBadge />
+                      </div>
+                      <CardDescription className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs">Employer {shortWallet}</span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {postedDate}
+                        </span>
+                      </CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {job.description}
+                  </p>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <CardTitle className="text-xl">{job.title}</CardTitle>
-                    <EncryptionBadge />
+                    <Badge variant="secondary">
+                      <Briefcase className="h-3 w-3 mr-1" />
+                      Encrypted Requirements
+                    </Badge>
+                    <Badge variant="secondary">Skills: Encrypted</Badge>
+                    <Badge variant="secondary">Budget: Encrypted</Badge>
                   </div>
-                  <CardDescription className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs">{job.company}</span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {job.postedDate}
-                    </span>
-                    <span>•</span>
-                    <span>{job.applicants} applicants</span>
-                  </CardDescription>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-2xl font-semibold text-green-600 dark:text-green-400">
-                    {job.matchScore}%
+                  <div className="flex gap-2">
+                    <Button className="flex-1" data-testid={`button-view-details-${job.id}`}>
+                      View Details
+                    </Button>
+                    <Button variant="outline" data-testid={`button-calculate-match-${job.id}`}>
+                      Calculate Match
+                    </Button>
                   </div>
-                  <div className="text-xs text-muted-foreground">Match</div>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {job.description}
-              </p>
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary">
-                  <Briefcase className="h-3 w-3 mr-1" />
-                  Encrypted Requirements
-                </Badge>
-                <Badge variant="secondary">Budget: Encrypted</Badge>
-              </div>
-              <div className="flex gap-2">
-                <Button className="flex-1" data-testid={`button-view-details-${job.id}`}>
-                  View Details
-                </Button>
-                <Button variant="outline" data-testid={`button-apply-${job.id}`}>
-                  Apply Now
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

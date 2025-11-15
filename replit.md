@@ -15,6 +15,7 @@ A decentralized application demonstrating Fully Homomorphic Encryption (FHE) con
    - Timestamp validation (5-minute window, rejects future timestamps)
    - Wallet event handling (account changes, network switches, disconnection)
    - Dual user types: Freelancers and Employers
+   - **Role Switching**: Disconnect/reconnect to change between Freelancer ↔ Employer
    - Persistent wallet sessions with re-authentication on page reload
 
 1.5. **Transaction Signing System** 🔐
@@ -35,6 +36,9 @@ A decentralized application demonstrating Fully Homomorphic Encryption (FHE) con
    - Experience level selection
    - Hourly rate specification
    - Profile publishing and editing
+   - **Browse Jobs**: Real-time job listings from database (no mock data)
+   - View employer wallet addresses and job details
+   - Calculate match compatibility with jobs
 
 3. **Employer Features**
    - Job posting with encrypted requirements and transaction signing
@@ -254,6 +258,7 @@ The platform uses enterprise-grade wallet-based authentication:
 6. **No Reputation System**: No ratings or reviews
 7. **No Contract Execution**: No blockchain-based payment/milestones
 8. **Nonce Storage**: In-memory Map (consider Redis for production scaling)
+9. **Manual Match Calculation**: Freelancers must manually trigger matching algorithm
 
 ## Next Phase Features
 
@@ -262,6 +267,8 @@ The platform uses enterprise-grade wallet-based authentication:
 - [x] Cryptographic signature authentication
 - [x] Nonce-based one-time authentication
 - [x] Transaction signing for profile and job posting operations
+- [x] Role switching (Freelancer ↔ Employer)
+- [x] Real-time job listings for freelancers
 - [ ] Transaction signing for job updates and match actions
 - [ ] Smart contract integration preparation
 - [ ] Selective decryption UI with wallet consent
@@ -310,4 +317,4 @@ This is an educational demonstration project. For production FHEVM implementatio
 ---
 
 **Last Updated**: November 15, 2025
-**Status**: Phase 2 - Blockchain Integration (Transaction Signing Complete for Profiles & Jobs)
+**Status**: Phase 2 - Blockchain Integration (Transaction Signing + Role Switching + Real Job Listings Complete)
