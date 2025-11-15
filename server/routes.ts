@@ -3,6 +3,45 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertUserSchema, insertProfileSchema, insertJobSchema } from "@shared/schema";
 import { z } from "zod";
+import { verifyMessage } from "ethers";
+import { randomBytes } from "crypto";
+
+const authNonces = new Map<string, { nonce: string; timestamp: number }>();
+
+function generateNonce(walletAddress: string): string {
+  const nonce = randomBytes(32).toString("hex");
+  authNonces.set(walletAddress.toLowerCase(), {
+    nonce,
+    timestamp: Date.now(),
+  });
+  
+  setTimeout(() => {
+    authNonces.delete(walletAddress.toLowerCase());
+  }, 5 * 60 * 1000);
+  
+  return nonce;
+}
+
+function validateAndConsumeNonce(walletAddress: string, nonce: string): boolean {
+  const stored = authNonces.get(walletAddress.toLowerCase());
+  
+  if (!stored) {
+    return false;
+  }
+  
+  if (stored.nonce !== nonce) {
+    return false;
+  }
+  
+  const fiveMinutes = 5 * 60 * 1000;
+  if (Date.now() - stored.timestamp > fiveMinutes) {
+    authNonces.delete(walletAddress.toLowerCase());
+    return false;
+  }
+  
+  authNonces.delete(walletAddress.toLowerCase());
+  return true;
+}
 
 function calculateMatchScore(
   profileSkills: string[],
@@ -44,12 +83,84 @@ function calculateMatchScore(
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.get("/api/auth/nonce/:walletAddress", async (req, res) => {
+    try {
+      const walletAddress = req.params.walletAddress;
+      
+      if (!walletAddress || !/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) {
+        return res.status(400).json({ error: "Invalid wallet address" });
+      }
+
+      const nonce = generateNonce(walletAddress);
+      res.json({ nonce });
+    } catch (error) {
+      console.error("Nonce generation error:", error);
+      res.status(500).json({ error: "Failed to generate nonce" });
+    }
+  });
+
   app.post("/api/auth/connect", async (req, res) => {
     try {
-      const { walletAddress, userType } = req.body;
+      const { walletAddress, userType, signature, message, nonce } = req.body;
       
       if (!walletAddress || !userType) {
         return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      if (!signature || !message || !nonce) {
+        return res.status(400).json({ 
+          error: "Signature, message, and nonce are required for authentication" 
+        });
+      }
+
+      if (!validateAndConsumeNonce(walletAddress, nonce)) {
+        return res.status(401).json({ 
+          error: "Invalid or expired nonce. Please request a new one." 
+        });
+      }
+
+      try {
+        const recoveredAddress = verifyMessage(message, signature);
+        
+        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+          return res.status(401).json({ 
+            error: "Invalid signature: wallet address mismatch" 
+          });
+        }
+
+        if (!message.includes(walletAddress) || !message.includes(userType) || !message.includes(nonce)) {
+          return res.status(401).json({ 
+            error: "Invalid message content" 
+          });
+        }
+
+        const timestampMatch = message.match(/Timestamp: (\d+)/);
+        if (!timestampMatch) {
+          return res.status(401).json({ 
+            error: "Invalid message format: timestamp required" 
+          });
+        }
+
+        const timestamp = parseInt(timestampMatch[1]);
+        const now = Date.now();
+        const fiveMinutes = 5 * 60 * 1000;
+        
+        if (now - timestamp > fiveMinutes) {
+          return res.status(401).json({ 
+            error: "Signature expired. Please sign again." 
+          });
+        }
+
+        if (timestamp > now + 60000) {
+          return res.status(401).json({ 
+            error: "Invalid timestamp: cannot be in the future" 
+          });
+        }
+      } catch (error) {
+        console.error("Signature verification error:", error);
+        return res.status(401).json({ 
+          error: "Invalid signature" 
+        });
       }
 
       let user = await storage.getUserByWallet(walletAddress);
@@ -60,6 +171,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(user);
     } catch (error) {
+      console.error("Auth error:", error);
       res.status(500).json({ error: "Failed to connect wallet" });
     }
   });

@@ -1,11 +1,12 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Shield, Lock, Users, Briefcase, CheckCircle } from "lucide-react";
-import { useLocation } from "wouter";
+import { WalletConnectDialog } from "@/components/wallet-connect-dialog";
+import { Shield, Lock, Users, Briefcase, CheckCircle, Wallet } from "lucide-react";
 
 export default function Landing() {
-  const [, setLocation] = useLocation();
+  const [showWalletDialog, setShowWalletDialog] = useState(false);
 
   return (
     <div className="min-h-screen bg-background">
@@ -35,24 +36,19 @@ export default function Landing() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center pt-6">
             <Button
               size="lg"
-              onClick={() => setLocation("/freelancer")}
+              onClick={() => setShowWalletDialog(true)}
               className="gap-2"
-              data-testid="button-freelancer-portal"
+              data-testid="button-connect-wallet"
             >
-              <Users className="h-5 w-5" />
-              Freelancer Portal
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => setLocation("/employer")}
-              className="gap-2"
-              data-testid="button-employer-portal"
-            >
-              <Briefcase className="h-5 w-5" />
-              Employer Portal
+              <Wallet className="h-5 w-5" />
+              Connect Wallet to Start
             </Button>
           </div>
+
+          <WalletConnectDialog
+            open={showWalletDialog}
+            onOpenChange={setShowWalletDialog}
+          />
 
           <div className="grid md:grid-cols-3 gap-6 pt-16">
             <Card>
