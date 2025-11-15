@@ -64,32 +64,15 @@ export default function FreelancerProfile() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!user?.id || !metaMask.account) throw new Error("User not authenticated");
+      if (!user?.id) throw new Error("User not authenticated");
 
-      const dataToSign = {
+      const profileData = {
         userId: user.id,
         encryptedSkills: JSON.stringify(skills),
         encryptedExperienceLevel: JSON.stringify(experienceLevel),
         encryptedHourlyRate: JSON.stringify(Number(hourlyRate)),
         bio: bio || null,
         isPublished: true,
-      };
-
-      const action = profile ? "Update Profile" : "Create Profile";
-      const description = `Skills: ${skills.join(", ")}\nExperience: ${experienceLevel}\nRate: $${hourlyRate}/hr`;
-
-      const txSignature = await requestTransactionSignature(action, dataToSign, description);
-      if (!txSignature) {
-        throw new Error("Transaction signature required");
-      }
-
-      const profileData = {
-        ...dataToSign,
-        walletAddress: metaMask.account,
-        signature: txSignature.signature,
-        message: txSignature.message,
-        nonce: txSignature.nonce,
-        dataHash: txSignature.dataHash,
       };
 
       if (profile) {
@@ -290,13 +273,13 @@ export default function FreelancerProfile() {
         <Button 
           className="flex-1 gap-2" 
           onClick={handleSave} 
-          disabled={saveMutation.isPending || isRequesting}
+          disabled={saveMutation.isPending}
           data-testid="button-save-profile"
         >
-          {(saveMutation.isPending || isRequesting) ? (
+          {saveMutation.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              {isRequesting ? "Awaiting Signature..." : "Saving..."}
+              Saving...
             </>
           ) : (
             <>

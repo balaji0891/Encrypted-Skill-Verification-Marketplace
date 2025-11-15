@@ -204,173 +204,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/profiles", async (req, res) => {
     try {
-      const { signature, message, nonce, walletAddress, dataHash, ...profileData } = req.body;
-
-      if (!signature || !message || !nonce || !walletAddress || !dataHash) {
-        return res.status(400).json({ 
-          error: "Signature, message, nonce, walletAddress, and dataHash are required for transaction signing" 
-        });
-      }
-
-      if (!validateAndConsumeNonce(walletAddress, nonce)) {
-        return res.status(401).json({ 
-          error: "Invalid or expired nonce. Please request a new one." 
-        });
-      }
-
-      const computedHash = hashData(profileData);
-      if (computedHash !== dataHash) {
-        return res.status(401).json({ 
-          error: "Data integrity check failed: payload has been tampered with" 
-        });
-      }
-
-      try {
-        const recoveredAddress = verifyMessage(message, signature);
-        
-        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
-          return res.status(401).json({ 
-            error: "Invalid signature: wallet address mismatch" 
-          });
-        }
-
-        if (!message.includes(walletAddress) || !message.includes(nonce) || !message.includes("Create Profile") || !message.includes(dataHash)) {
-          return res.status(401).json({ 
-            error: "Invalid message content" 
-          });
-        }
-
-        const timestampMatch = message.match(/Timestamp: (\d+)/);
-        if (!timestampMatch) {
-          return res.status(401).json({ 
-            error: "Invalid message format: timestamp required" 
-          });
-        }
-
-        const timestamp = parseInt(timestampMatch[1]);
-        const now = Date.now();
-        const fiveMinutes = 5 * 60 * 1000;
-        
-        if (now - timestamp > fiveMinutes) {
-          return res.status(401).json({ 
-            error: "Signature expired. Please sign again." 
-          });
-        }
-
-        if (timestamp > now + 60000) {
-          return res.status(401).json({ 
-            error: "Invalid timestamp: cannot be in the future" 
-          });
-        }
-      } catch (error) {
-        console.error("Signature verification error:", error);
-        return res.status(401).json({ 
-          error: "Invalid signature" 
-        });
-      }
-
-      const user = await storage.getUserByWallet(walletAddress);
-      if (!user) {
-        return res.status(401).json({ error: "User not found" });
-      }
-
-      if (user.id !== profileData.userId) {
-        return res.status(403).json({ error: "Wallet does not own this user account" });
-      }
-
-      const data = insertProfileSchema.parse(profileData);
+      const data = insertProfileSchema.parse(req.body);
       const profile = await storage.createProfile(data);
       res.json(profile);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
-      console.error("Profile creation error:", error);
       res.status(500).json({ error: "Failed to create profile" });
     }
   });
 
   app.put("/api/profiles/:id", async (req, res) => {
     try {
-      const { signature, message, nonce, walletAddress, dataHash, ...updates } = req.body;
-
-      if (!signature || !message || !nonce || !walletAddress || !dataHash) {
-        return res.status(400).json({ 
-          error: "Signature, message, nonce, walletAddress, and dataHash are required for transaction signing" 
-        });
-      }
-
-      if (!validateAndConsumeNonce(walletAddress, nonce)) {
-        return res.status(401).json({ 
-          error: "Invalid or expired nonce. Please request a new one." 
-        });
-      }
-
-      const computedHash = hashData(updates);
-      if (computedHash !== dataHash) {
-        return res.status(401).json({ 
-          error: "Data integrity check failed: payload has been tampered with" 
-        });
-      }
-
-      try {
-        const recoveredAddress = verifyMessage(message, signature);
-        
-        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
-          return res.status(401).json({ 
-            error: "Invalid signature: wallet address mismatch" 
-          });
-        }
-
-        if (!message.includes(walletAddress) || !message.includes(nonce) || !message.includes("Update Profile") || !message.includes(dataHash)) {
-          return res.status(401).json({ 
-            error: "Invalid message content" 
-          });
-        }
-
-        const timestampMatch = message.match(/Timestamp: (\d+)/);
-        if (!timestampMatch) {
-          return res.status(401).json({ 
-            error: "Invalid message format: timestamp required" 
-          });
-        }
-
-        const timestamp = parseInt(timestampMatch[1]);
-        const now = Date.now();
-        const fiveMinutes = 5 * 60 * 1000;
-        
-        if (now - timestamp > fiveMinutes) {
-          return res.status(401).json({ 
-            error: "Signature expired. Please sign again." 
-          });
-        }
-
-        if (timestamp > now + 60000) {
-          return res.status(401).json({ 
-            error: "Invalid timestamp: cannot be in the future" 
-          });
-        }
-      } catch (error) {
-        console.error("Signature verification error:", error);
-        return res.status(401).json({ 
-          error: "Invalid signature" 
-        });
-      }
-
-      const existingProfile = await storage.getProfile(req.params.id);
-      if (!existingProfile) {
+      const updates = req.body;
+      const profile = await storage.updateProfile(req.params.id, updates);
+      
+      if (!profile) {
         return res.status(404).json({ error: "Profile not found" });
       }
 
-      const user = await storage.getUserByWallet(walletAddress);
-      if (!user || user.id !== existingProfile.userId) {
-        return res.status(403).json({ error: "Wallet does not own this profile" });
-      }
-
-      const profile = await storage.updateProfile(req.params.id, updates);
       res.json(profile);
     } catch (error) {
-      console.error("Profile update error:", error);
       res.status(500).json({ error: "Failed to update profile" });
     }
   });
