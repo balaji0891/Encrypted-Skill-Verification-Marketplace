@@ -18,6 +18,8 @@ import {
   User,
   Shield,
   BriefcaseBusiness,
+  FileText,
+  DollarSign,
 } from "lucide-react";
 
 interface AppSidebarProps {
@@ -31,14 +33,18 @@ export function AppSidebar({ userType }: AppSidebarProps) {
     { title: "Dashboard", url: "/freelancer", icon: Target, testId: "link-freelancer-dashboard" },
     { title: "My Profile", url: "/freelancer/profile", icon: User, testId: "link-freelancer-profile" },
     { title: "Browse Jobs", url: "/freelancer/jobs", icon: Briefcase, testId: "link-browse-jobs" },
+    { title: "My Applications", url: "/freelancer/applications", icon: FileText, testId: "link-freelancer-applications" },
     { title: "My Matches", url: "/freelancer/matches", icon: Shield, testId: "link-freelancer-matches" },
+    { title: "My Invoices", url: "/freelancer/invoices", icon: DollarSign, testId: "link-freelancer-invoices" },
   ];
 
   const employerMenu = [
     { title: "Dashboard", url: "/employer", icon: Target, testId: "link-employer-dashboard" },
     { title: "Post Job", url: "/employer/post-job", icon: BriefcaseBusiness, testId: "link-post-job" },
     { title: "My Jobs", url: "/employer/jobs", icon: Briefcase, testId: "link-employer-jobs" },
+    { title: "Applications", url: "/employer/applications", icon: FileText, testId: "link-employer-applications" },
     { title: "Candidates", url: "/employer/matches", icon: Users, testId: "link-employer-matches" },
+    { title: "Invoices", url: "/employer/invoices", icon: DollarSign, testId: "link-employer-invoices" },
   ];
 
   const menuItems = userType === "freelancer" ? freelancerMenu : employerMenu;

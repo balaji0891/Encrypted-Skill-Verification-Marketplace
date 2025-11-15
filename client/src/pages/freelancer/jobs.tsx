@@ -1,9 +1,11 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { EncryptionBadge } from "@/components/encryption-badge";
 import { Badge } from "@/components/ui/badge";
-import { Search, Filter, Briefcase, Clock, Loader2, CheckCircle2, TrendingUp } from "lucide-react";
+import { Search, Filter, Briefcase, Clock, Loader2, CheckCircle2, TrendingUp, Send } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { JobWithUser, ProfileWithUser } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
@@ -11,7 +13,8 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useTransaction } from "@/hooks/use-transaction";
 
 interface MatchScore {
   matchScore: number;
@@ -23,8 +26,12 @@ interface MatchScore {
 export default function BrowseJobs() {
   const [selectedJob, setSelectedJob] = useState<JobWithUser | null>(null);
   const [matchResults, setMatchResults] = useState<Map<string, MatchScore>>(new Map());
-  const { user } = useAuth();
+  const [showApplicationForm, setShowApplicationForm] = useState(false);
+  const [proposedRate, setProposedRate] = useState("");
+  const [terms, setTerms] = useState("");
+  const { user, walletAddress } = useAuth();
   const { toast } = useToast();
+  const { requestTransactionSignature, isRequesting } = useTransaction();
 
   const { data: jobs = [], isLoading } = useQuery<JobWithUser[]>({
     queryKey: ["/api/jobs"],
@@ -46,6 +53,73 @@ export default function BrowseJobs() {
     },
     enabled: !!user?.id
   });
+
+  const handleApply = async () => {
+    if (!selectedJob || !profile || !walletAddress) return;
+
+    const rateNum = parseFloat(proposedRate);
+    if (isNaN(rateNum) || rateNum <= 0) {
+      toast({
+        title: "Invalid Rate",
+        description: "Please enter a valid hourly rate",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!terms.trim()) {
+      toast({
+        title: "Missing Terms",
+        description: "Please provide your terms and conditions",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const applicationData = {
+      jobId: selectedJob.id,
+      encryptedProposedRate: JSON.stringify(rateNum),
+      encryptedTerms: JSON.stringify(terms),
+    };
+
+    try {
+      const txData = await requestTransactionSignature(
+        "Submit Job Application",
+        applicationData,
+        `Applying to: ${selectedJob.title}\nProposed Rate: $${rateNum}/hour`
+      );
+
+      if (!txData) return;
+
+      await apiRequest("POST", "/api/applications", {
+        ...applicationData,
+        signature: txData.signature,
+        message: txData.message,
+        nonce: txData.nonce,
+        walletAddress,
+        dataHash: txData.dataHash,
+      });
+
+      toast({
+        title: "Application Submitted",
+        description: "Your application has been sent to the employer",
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["/api/applications/profile", profile.id] });
+      
+      setProposedRate("");
+      setTerms("");
+      setShowApplicationForm(false);
+      setSelectedJob(null);
+    } catch (error) {
+      console.error("Application error:", error);
+      toast({
+        title: "Application Failed",
+        description: "Failed to submit application. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const calculateMatchMutation = useMutation({
     mutationFn: async (job: JobWithUser) => {
@@ -323,26 +397,102 @@ export default function BrowseJobs() {
                 </div>
               )}
 
+              {showApplicationForm && (
+                <div className="space-y-4 p-4 bg-muted rounded-lg">
+                  <div className="flex items-center gap-2 mb-4">
+                    <h3 className="font-medium">Apply to this Job</h3>
+                    <EncryptionBadge />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="proposed-rate">Your Proposed Hourly Rate (USD) *</Label>
+                    <Input
+                      id="proposed-rate"
+                      type="number"
+                      placeholder="e.g., 75"
+                      value={proposedRate}
+                      onChange={(e) => setProposedRate(e.target.value)}
+                      data-testid="input-proposed-rate"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      This will be encrypted before submission
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="terms">Your Terms & Conditions *</Label>
+                    <Textarea
+                      id="terms"
+                      placeholder="e.g., Available to start immediately. 40 hours/week commitment. Payment upon milestone completion..."
+                      value={terms}
+                      onChange={(e) => setTerms(e.target.value)}
+                      rows={4}
+                      data-testid="input-terms"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Describe your availability, work terms, and any conditions
+                    </p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button 
+                      onClick={handleApply}
+                      disabled={isRequesting || !proposedRate || !terms}
+                      data-testid="button-submit-application"
+                    >
+                      {isRequesting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          Submitting...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4 mr-2" />
+                          Submit Application
+                        </>
+                      )}
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowApplicationForm(false)}
+                      data-testid="button-cancel-application"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex gap-2">
-                <Button 
-                  className="flex-1"
-                  onClick={() => calculateMatchMutation.mutate(selectedJob)}
-                  disabled={calculateMatchMutation.isPending}
-                >
-                  {calculateMatchMutation.isPending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Calculating...
-                    </>
-                  ) : matchResults.get(selectedJob.id) ? (
-                    "Recalculate Match"
-                  ) : (
-                    "Calculate Match"
-                  )}
-                </Button>
-                <Button variant="outline" onClick={() => setSelectedJob(null)}>
-                  Close
-                </Button>
+                {!showApplicationForm && (
+                  <>
+                    <Button 
+                      onClick={() => setShowApplicationForm(true)}
+                      disabled={!profile}
+                      data-testid="button-apply-job"
+                    >
+                      <Send className="h-4 w-4 mr-2" />
+                      Apply to Job
+                    </Button>
+                    <Button 
+                      variant="outline"
+                      onClick={() => calculateMatchMutation.mutate(selectedJob)}
+                      disabled={calculateMatchMutation.isPending}
+                      data-testid="button-calculate-match-dialog"
+                    >
+                      {calculateMatchMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : matchResults.get(selectedJob.id) ? (
+                        "Recalculate Match"
+                      ) : (
+                        "Calculate Match"
+                      )}
+                    </Button>
+                    <Button variant="outline" onClick={() => setSelectedJob(null)}>
+                      Close
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           )}

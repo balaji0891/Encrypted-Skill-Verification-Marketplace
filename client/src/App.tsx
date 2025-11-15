@@ -11,10 +11,14 @@ import FreelancerDashboard from "@/pages/freelancer/dashboard";
 import FreelancerProfile from "@/pages/freelancer/profile";
 import BrowseJobs from "@/pages/freelancer/jobs";
 import FreelancerMatches from "@/pages/freelancer/matches";
+import MyApplications from "@/pages/freelancer/my-applications";
+import FreelancerInvoices from "@/pages/freelancer/invoices";
 import EmployerDashboard from "@/pages/employer/dashboard";
 import PostJob from "@/pages/employer/post-job";
 import EmployerJobs from "@/pages/employer/jobs";
 import EmployerMatches from "@/pages/employer/matches";
+import EmployerApplications from "@/pages/employer/applications";
+import EmployerInvoices from "@/pages/employer/invoices";
 
 function Router() {
   return (
@@ -53,6 +57,22 @@ function Router() {
         )}
       </Route>
 
+      <Route path="/freelancer/applications">
+        {() => (
+          <DashboardLayout userType="freelancer">
+            <MyApplications />
+          </DashboardLayout>
+        )}
+      </Route>
+
+      <Route path="/freelancer/invoices">
+        {() => (
+          <DashboardLayout userType="freelancer">
+            <FreelancerInvoices />
+          </DashboardLayout>
+        )}
+      </Route>
+
       <Route path="/employer">
         {() => (
           <DashboardLayout userType="employer">
@@ -81,6 +101,22 @@ function Router() {
         {() => (
           <DashboardLayout userType="employer">
             <EmployerMatches />
+          </DashboardLayout>
+        )}
+      </Route>
+
+      <Route path="/employer/applications">
+        {() => (
+          <DashboardLayout userType="employer">
+            <EmployerApplications />
+          </DashboardLayout>
+        )}
+      </Route>
+
+      <Route path="/employer/invoices">
+        {() => (
+          <DashboardLayout userType="employer">
+            <EmployerInvoices />
           </DashboardLayout>
         )}
       </Route>
