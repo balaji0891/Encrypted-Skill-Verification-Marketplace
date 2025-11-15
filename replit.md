@@ -4,13 +4,18 @@
 A decentralized application demonstrating Fully Homomorphic Encryption (FHE) concepts for confidential skill verification and job matching. Built as an educational MVP showcasing FHEVM technology.
 
 ## Current Status
-**MVP Complete** - Core functionality implemented with simulated encryption
+**Phase 2: Blockchain Integration** - Enterprise-grade wallet authentication with real MetaMask integration
 
 ### Completed Features
 1. **Authentication & User Management**
-   - Wallet-based authentication (MetaMask integration)
+   - Real MetaMask wallet integration (ethers.js)
+   - Cryptographic signature-based authentication
+   - Nonce-based one-time signatures (prevents replay attacks)
+   - Server-issued nonces with 5-minute expiration
+   - Timestamp validation (5-minute window, rejects future timestamps)
+   - Wallet event handling (account changes, network switches, disconnection)
    - Dual user types: Freelancers and Employers
-   - Persistent wallet sessions via localStorage
+   - Persistent wallet sessions with re-authentication on page reload
 
 2. **Freelancer Features**
    - Profile creation with encrypted credentials
@@ -57,7 +62,8 @@ A decentralized application demonstrating Fully Homomorphic Encryption (FHE) con
 - **Storage**: In-memory (MemStorage class)
 - **Database**: PostgreSQL available but using in-memory for MVP speed
 - **API Endpoints**:
-  - `POST /api/auth/connect`: Wallet authentication
+  - `GET /api/auth/nonce/:walletAddress`: Generate authentication nonce
+  - `POST /api/auth/connect`: Wallet authentication with signature verification
   - GET/POST/PUT `/api/profiles`: Profile management
   - GET/POST/PUT `/api/jobs`: Job management
   - GET `/api/matches/*`: Match retrieval
@@ -186,21 +192,68 @@ See `design_guidelines.md` for complete design specifications.
 - Unit tests for matching algorithm
 - Integration tests for API endpoints
 
-## Known Limitations (MVP)
+## Authentication System
+
+### Security Architecture
+The platform uses enterprise-grade wallet-based authentication:
+
+1. **Nonce Generation**:
+   - Client requests fresh nonce from `GET /api/auth/nonce/:walletAddress`
+   - Server generates cryptographically secure 32-byte random nonce
+   - Nonce stored with timestamp in memory Map
+   - Auto-expires after 5 minutes
+
+2. **Message Signing**:
+   - Client constructs message with wallet, role, nonce, and timestamp
+   - User signs message via MetaMask (cryptographic proof of ownership)
+   - Message format enforced: "I am connecting as {userType}\nWallet: {address}\nNonce: {nonce}\nTimestamp: {timestamp}"
+
+3. **Signature Verification**:
+   - Server validates signature recovers to claimed wallet address
+   - Validates message contains wallet, userType, and nonce
+   - Requires timestamp in message (rejects if missing)
+   - Validates timestamp within 5-minute window
+   - Rejects future timestamps (>60 seconds ahead)
+   - **Consumes nonce** (one-time use, deleted after authentication)
+
+4. **Session Management**:
+   - Successful auth stores wallet and userType in localStorage
+   - Page reload triggers re-authentication with fresh nonce and signature
+   - Account changes clear session and require new authentication
+   - Disconnection clears all stored credentials
+
+### Security Guarantees
+- ✅ No wallet spoofing (signature verification)
+- ✅ No replay attacks (one-time nonce consumption)
+- ✅ No stale signatures (timestamp validation)
+- ✅ No time manipulation (future timestamp rejection)
+- ✅ No message tampering (signature invalidation)
+- ✅ No auto-login bypass (re-authentication required)
+
+## Known Limitations
 
 1. **Simulated Encryption**: Uses JSON.stringify, not actual FHE
-2. **In-Memory Storage**: Data lost on server restart
-3. **No Authentication Guards**: Trust client-side userType
+2. **In-Memory Storage**: Data lost on server restart (including nonces)
+3. **No Transaction Signing**: Operations don't require wallet signatures yet
 4. **No Selective Decryption**: All matched data visible
 5. **No Messaging**: No communication between matched parties
 6. **No Reputation System**: No ratings or reviews
 7. **No Contract Execution**: No blockchain-based payment/milestones
+8. **Nonce Storage**: In-memory Map (consider Redis for production scaling)
 
 ## Next Phase Features
 
-### Phase 2 Enhancements
+### Phase 2: Blockchain Integration (In Progress)
+- [x] Real MetaMask wallet connection
+- [x] Cryptographic signature authentication
+- [x] Nonce-based one-time authentication
+- [ ] Transaction signing for all operations (profile, job, match actions)
+- [ ] Smart contract integration preparation
+- [ ] Selective decryption UI with wallet consent
+- [ ] Payment/settlement foundation
+
+### Phase 3: FHEVM Integration
 - [ ] Actual FHEVM integration with Zama library
-- [ ] Selective decryption capabilities
 - [ ] Encrypted messaging between matches
 - [ ] Reputation/rating system with encrypted scores
 - [ ] Multi-criteria expansion (location, certifications, availability)
@@ -242,4 +295,4 @@ This is an educational demonstration project. For production FHEVM implementatio
 ---
 
 **Last Updated**: November 15, 2025
-**Status**: MVP Complete - Ready for Demo
+**Status**: Phase 2 - Blockchain Integration (Enterprise Auth Complete)
