@@ -25,7 +25,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -229,7 +229,7 @@ export class DbStorage implements IStorage {
         .from(matches)
         .leftJoin(profiles, eq(matches.profileId, profiles.id))
         .leftJoin(jobs, eq(matches.jobId, jobs.id))
-        .where(eq(matches.jobId, jobIds[0]));
+        .where(inArray(matches.jobId, jobIds));
 
       const withUsers = await Promise.all(
         result.map(async (row) => {
