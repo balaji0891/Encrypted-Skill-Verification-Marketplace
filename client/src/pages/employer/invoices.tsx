@@ -49,6 +49,10 @@ export default function EmployerInvoices() {
       const tx = await usdcContract.transfer(freelancerAddress, amountInUSDC);
       const receipt = await tx.wait();
 
+      if (!receipt) {
+        throw new Error("Transaction failed - no receipt");
+      }
+
       await apiRequest("POST", `/api/invoices/${invoiceId}/pay`, {
         transactionHash: receipt.hash,
       });
