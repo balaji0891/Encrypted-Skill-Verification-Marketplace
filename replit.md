@@ -9,7 +9,7 @@ FHEVM SkillMatch is a decentralized application (dApp) designed to demonstrate F
 - Please ask before implementing major changes or architectural shifts.
 - Provide detailed explanations for complex technical decisions.
 - I do not want any changes made to the `contracts/` directory.
-- For now, please do not migrate the in-memory storage to PostgreSQL; keep it simple for the MVP.
+- Data now persists across server restarts using PostgreSQL database.
 
 ## System Architecture
 
@@ -18,7 +18,7 @@ The frontend is built with React + TypeScript using `shadcn/ui` and Tailwind CSS
 
 ### Technical Implementations
 - **Frontend**: React, TypeScript, Vite, Wouter (routing), TanStack Query (state management), shadcn/ui, Tailwind CSS.
-- **Backend**: Express.js with an in-memory `MemStorage` class for data persistence in the MVP.
+- **Backend**: Express.js with PostgreSQL database using Drizzle ORM for persistent data storage.
 - **Smart Contracts**: `SkillMatch.sol` serves as a reference Solidity template for FHEVM concepts, intended to integrate with Zama's FHEVM library for production.
 - **Authentication**: Wallet-based authentication using MetaMask, ethers.js, nonce-based one-time signatures with 5-minute expiration, and timestamp validation to prevent replay attacks and spoofing.
 - **Encryption Strategy (MVP)**: Currently simulates encryption using `JSON.stringify()` for sensitive fields, allowing server-side parsing and matching. Future plans include `fhevmjs` for client-side encryption and Zama's FHEVM Solidity library for on-chain encrypted computation.
@@ -49,6 +49,7 @@ The frontend is built with React + TypeScript using `shadcn/ui` and Tailwind CSS
 - **Wouter**: Small routing library for React.
 - **TanStack Query (React Query v5)**: For data fetching, caching, and state management.
 - **Express.js**: Backend web application framework for Node.js.
-- **PostgreSQL**: (Planned for persistence, currently in-memory for MVP).
+- **PostgreSQL**: Persistent database for all application data (users, profiles, jobs, applications, invoices).
+- **Drizzle ORM**: Type-safe ORM for database queries and migrations.
 - **Zama FHEVM library**: (Future integration for true FHE capabilities).
 - **fhevmjs**: (Future integration for client-side FHE encryption).
