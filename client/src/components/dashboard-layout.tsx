@@ -19,14 +19,10 @@ export function DashboardLayout({ children, userType }: DashboardLayoutProps) {
   const handleConnect = async () => {
     if (typeof window.ethereum !== "undefined") {
       try {
-        const accounts = await window.ethereum.request({
-          method: "eth_requestAccounts",
-        });
-        const address = accounts[0];
-        await connectWallet(address, userType);
+        await connectWallet(userType);
         toast({
           title: "Wallet Connected",
-          description: `Connected to ${address.slice(0, 6)}...${address.slice(-4)}`,
+          description: `Connected successfully`,
         });
       } catch (error) {
         toast({

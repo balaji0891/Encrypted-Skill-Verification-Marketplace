@@ -313,7 +313,7 @@ export default function BrowseJobs() {
 
       {/* Job Details Dialog */}
       <Dialog open={!!selectedJob} onOpenChange={() => setSelectedJob(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {selectedJob?.title}
@@ -327,7 +327,7 @@ export default function BrowseJobs() {
           </DialogHeader>
           
           {selectedJob && (
-            <div className="space-y-6">
+            <div className="space-y-6 overflow-y-auto flex-1 pr-2">
               <div>
                 <h3 className="font-medium mb-2">Description</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
