@@ -38,26 +38,46 @@ export default function EmployerInvoices() {
 
   const payMutation = useMutation({
     mutationFn: async ({ invoiceId, freelancerAddress, amount }: { invoiceId: string, freelancerAddress: string, amount: string }) => {
-      if (!window.ethereum) throw new Error("MetaMask not found");
-      
-      const provider = new ethers.BrowserProvider(window.ethereum);
-      const signer = await provider.getSigner();
-      const usdcContract = new ethers.Contract(USDC_SEPOLIA, USDC_ABI, signer);
+      try {
+        console.log("Starting payment for invoice:", invoiceId);
+        console.log("Payment details:", { freelancerAddress, amount });
+        
+        if (!window.ethereum) throw new Error("MetaMask not found");
+        
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const signer = await provider.getSigner();
+        console.log("Signer obtained:", await signer.getAddress());
+        
+        const usdcContract = new ethers.Contract(USDC_SEPOLIA, USDC_ABI, signer);
 
-      const amountInUSDC = ethers.parseUnits(amount, USDC_DECIMALS);
-      
-      const tx = await usdcContract.transfer(freelancerAddress, amountInUSDC);
-      const receipt = await tx.wait();
+        const amountInUSDC = ethers.parseUnits(amount, USDC_DECIMALS);
+        console.log("Amount in USDC units:", amountInUSDC.toString());
+        
+        console.log("Initiating USDC transfer...");
+        const tx = await usdcContract.transfer(freelancerAddress, amountInUSDC);
+        console.log("Transaction sent:", tx.hash);
+        
+        console.log("Waiting for transaction confirmation...");
+        const receipt = await tx.wait();
+        console.log("Transaction receipt:", receipt);
 
-      if (!receipt) {
-        throw new Error("Transaction failed - no receipt");
+        if (!receipt) {
+          throw new Error("Transaction failed - no receipt");
+        }
+
+        console.log("Calling backend API to record payment...");
+        console.log("Transaction hash:", receipt.hash);
+        
+        await apiRequest("POST", `/api/invoices/${invoiceId}/pay`, {
+          transactionHash: receipt.hash,
+        });
+        
+        console.log("Payment successfully recorded on backend");
+        return receipt.hash;
+      } catch (error) {
+        console.error("Payment error:", error);
+        throw error;
       }
-
-      await apiRequest("POST", `/api/invoices/${invoiceId}/pay`, {
-        transactionHash: receipt.hash,
-      });
-
-      return receipt.hash;
     },
     onSuccess: (txHash) => {
       toast({
