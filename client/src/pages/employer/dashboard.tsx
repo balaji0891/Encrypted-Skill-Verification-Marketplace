@@ -69,18 +69,21 @@ export default function EmployerDashboard() {
           value={jobs.length}
           icon={Briefcase}
           description="Currently posted"
+          variant="primary"
         />
         <StatCard
           title="Total Matches"
           value="8"
           icon={CheckCircle}
           description="Qualified candidates found"
+          variant="secondary"
         />
         <StatCard
           title="Applications"
           value="12"
           icon={Users}
           description="Total received"
+          variant="accent"
         />
       </div>
 

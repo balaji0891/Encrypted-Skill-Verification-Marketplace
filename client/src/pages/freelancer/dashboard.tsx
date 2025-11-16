@@ -121,18 +121,21 @@ export default function FreelancerDashboard() {
           value={matches.length}
           icon={Target}
           description="Jobs matched with your profile"
+          variant="primary"
         />
         <StatCard
           title="Profile Status"
           value={profile?.isPublished ? "Published" : "Draft"}
           icon={TrendingUp}
           description={profile?.isPublished ? "Visible to employers" : "Not yet published"}
+          variant="secondary"
         />
         <StatCard
           title="Available Jobs"
           value={jobs.length}
           icon={Briefcase}
           description="Active opportunities"
+          variant="accent"
         />
       </div>
 

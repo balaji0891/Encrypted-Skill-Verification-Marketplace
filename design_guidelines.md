@@ -1,194 +1,251 @@
-# Design Guidelines: Zama FHEVM Confidential Skill Matching Platform
+# Design Guidelines: FHEVM SkillMatch - Vibrant Edition
 
-## Design Approach
+## Design Philosophy
 
-**Hybrid Reference-Based**: Drawing from Linear (professional dashboards), Coinbase (trustworthy crypto UI), and Notion (dual-mode interfaces) to create a clean, functional platform that balances technical sophistication with accessibility.
+**Vibrant & Human-Centered**: A fresh, energetic take on web3 job matching that breaks away from corporate sterility. This design embraces color, personality, and asymmetry to create an interface that feels crafted by humans, for humans.
 
-**Core Principle**: Convey security and professionalism through restraint, clarity, and purposeful information hierarchy. The encryption technology is complex—the interface should be intuitive.
+**Core Principle**: Confidence through color. Security through transparency. The encryption is complex—the interface is delightful.
+
+---
+
+## Color System
+
+### Primary Palette
+**Purple (Primary)** - HSL: 280° 65% 60%
+- Main brand color
+- Primary buttons and links
+- Key interactive elements
+- Represents trust and innovation
+
+**Teal (Secondary)** - HSL: 175° 55% 50%
+- Secondary actions
+- Supporting UI elements
+- Accent highlights
+- Represents growth and collaboration
+
+**Warm Yellow (Accent)** - HSL: 45° 95% 65%
+- Attention-grabbing highlights
+- Success states
+- Call-to-action elements
+- Represents energy and opportunity
+
+### Supporting Colors
+- **Background Light**: Soft purple tint (280° 20% 99%)
+- **Card Backgrounds**: Slightly deeper purple tint (280° 25% 97%)
+- **Destructive**: Coral red (350° 85% 58%)
+- **Muted Text**: Purple-gray (280° 10% 45%)
+
+### Dark Mode
+All colors shift to deeper, richer tones while maintaining vibrant character:
+- Primary: 280° 70% 65%
+- Secondary: 175° 60% 55%
+- Accent: 45° 100% 70%
+- Background: Deep purple-black (280° 25% 8%)
 
 ---
 
 ## Typography System
 
 **Primary Font**: Inter (Google Fonts)
-- Headings: 600 weight
-- Body: 400 weight  
-- Emphasis: 500 weight
+- Headers: 600-700 weight (bold to extra-bold)
+- Body: 400 weight
+- Emphasis: 500-600 weight
 
 **Type Scale**:
+- Hero headings: text-5xl to text-6xl (48-60px)
 - Page titles: text-3xl (30px)
-- Section headers: text-xl (20px)
-- Card/component titles: text-lg (18px)
+- Section headers: text-2xl (24px)
+- Card titles: text-lg to text-xl (18-20px)
 - Body text: text-base (16px)
-- Metadata/labels: text-sm (14px)
-- Micro-copy: text-xs (12px)
+- Labels: text-sm (14px)
+- Fine print: text-xs (12px)
 
-**Line Height**: Use relaxed/loose for readability (leading-relaxed, leading-loose)
-
----
-
-## Layout System
-
-**Spacing Primitives**: Tailwind units of **4, 6, 8, 12, 16** (p-4, m-6, gap-8, py-12, px-16)
-
-**Container Strategy**:
-- Main app wrapper: max-w-7xl mx-auto px-6
-- Dashboard content: Full width with internal padding
-- Forms/detail views: max-w-3xl mx-auto
-- Modal dialogs: max-w-2xl
-
-**Grid Patterns**:
-- Job/profile listings: grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6
-- Dashboard stats: grid grid-cols-2 md:grid-cols-4 gap-4
-- Match results: Single column with card-based layout
+**Special Effects**:
+- Gradient text for hero elements
+- Uppercase labels with tracking for stat cards
+- Bold weights for emphasis and hierarchy
 
 ---
 
-## Component Library
+## Layout Philosophy
 
-### Navigation
-**Top Bar** (sticky):
-- Logo/brand (left)
-- Mode switcher: "Freelancer" / "Employer" toggle (center-left)
-- Wallet connection button with address (right)
-- User avatar/menu (far right)
-- Height: h-16 with border-b
+### Asymmetry & Visual Interest
+- **Offset grids**: Cards at different vertical positions
+- **Varied card heights**: Natural, organic feel
+- **Gradient overlays**: Subtle color washes
+- **Border accents**: Colorful left borders on cards (4px)
 
-### Wallet Connection
-**Connected State**:
-- Show truncated address (0x1234...5678) in pill format
-- Network indicator badge (Sepolia)
-- Disconnect option in dropdown
-
-**Disconnected State**:
-- Prominent "Connect Wallet" button
-- Support MetaMask + WalletConnect connectors
-
-### Dashboard Layout
-**Two-Panel Structure**:
-- Left sidebar (w-64): Navigation links, quick actions, stats summary
-- Main content area: Dynamic based on selected view
-- Responsive: Sidebar collapses to hamburger on mobile
-
-### Profile/Job Cards
-**Structure**:
-- Encrypted badge indicator (top-right corner)
-- Title/headline (text-lg font-semibold)
-- Key metadata chips (skills, budget range as encrypted indicators)
-- Match score visualization (progress bar or percentage badge)
-- Action button (View Details / Request Match)
-- Padding: p-6, Border: border rounded-lg
-
-### Forms (Credential/Job Input)
-**Layout**:
-- Labeled sections with clear hierarchy
-- Input groups with helper text explaining encryption
-- Encryption status indicator per field
-- Multi-step wizard for complex forms (Skills → Experience → Rate → Review)
-- "Encrypt & Submit" primary action button
-
-### Match Results Display
-**Card Format**:
-- Match percentage/score (prominent, text-2xl)
-- Compatibility breakdown (visual bars showing skill alignment)
-- Encrypted data preview (blurred/redacted style)
-- "Request Reveal" and "Contact" action buttons
-- Status badges (New Match, Pending, Revealed)
-
-### Status Indicators
-**Encryption Status**:
-- Lock icon + "Encrypted" badge for secured data
-- Shield icon for verified credentials
-- Eye-off icon for hidden/private fields
-
-**Match Status**:
-- Green dot: Active match
-- Yellow dot: Pending reveal
-- Gray dot: No match yet
-
-### Data Tables (Optional Admin View)
-- Sortable columns
-- Row hover states
-- Inline actions (View, Edit, Delete)
-- Pagination controls
+### Spacing Strategy
+- Generous whitespace (8, 12, 16 units)
+- Breathing room between sections
+- Tighter grouping for related elements
+- Consistent padding across components
 
 ---
 
-## Visual Patterns
+## Component Design
 
-### Depth & Elevation
-- Cards: shadow-sm on default, shadow-md on hover
-- Modals: shadow-xl
-- Floating actions: shadow-lg
+### Stat Cards
+**Colorful Variants**:
+- Each card uses different color (primary/secondary/accent)
+- Left border accent (4px)
+- Gradient background wash
+- Large, bold numbers (text-4xl)
+- Colored icon in rounded square
 
-### Borders & Radius
-- Standard radius: rounded-lg (8px)
-- Pills/badges: rounded-full
-- Border width: border (1px) for subtle division
+**Example**:
+```tsx
+<StatCard 
+  variant="primary"  // or "secondary" or "accent"
+  title="Active Matches"
+  value={25}
+  icon={Target}
+/>
+```
 
-### Iconography
-**Library**: Heroicons (outline style)
-- Use sparingly and purposefully
-- Common icons: Lock (encryption), Shield (verified), Eye/Eye-off (reveal), Search, Filter, Plus, Check, X
-- Size: w-5 h-5 for inline, w-6 h-6 for buttons
+### Cards
+- Subtle gradient backgrounds
+- Hover elevation effects
+- Colorful borders for emphasis
+- Rounded corners (rounded-lg)
+- Shadow on hover only
+
+### Buttons
+**Primary**: Gradient background (primary → secondary)
+- Bold, attention-grabbing
+- White text
+- Smooth hover opacity
+
+**Secondary**: Outlined with teal
+- Clean, professional
+- Colored text and border
+
+**Accent**: Warm yellow background
+- High energy
+- For important CTAs
+
+### Badges
+- Rounded full pills
+- Colored backgrounds (primary/secondary/accent)
+- Small, compact
+- Used for status and labels
 
 ---
 
-## Specific Layouts
+## Special Visual Elements
 
-### Freelancer Dashboard
-1. **Overview Section**: Match count, profile completeness, active applications (grid-cols-3)
-2. **Job Listings Grid**: 3-column grid of encrypted job cards
-3. **My Matches**: List view with match scores
+### Gradients
+Used strategically for impact:
+- **Hero text**: `from-primary via-secondary to-accent`
+- **Button backgrounds**: `from-primary to-secondary`
+- **Card accents**: `from-{color}/5 to-transparent`
+- **CTA cards**: Subtle color washes across multiple colors
 
-### Employer Dashboard  
-1. **Overview Section**: Active jobs, total applications, matches found
-2. **My Job Posts**: Grid of posted positions with applicant counts
-3. **Candidate Matches**: List view with candidate cards showing compatibility
+### Icons
+**Lucide Icons** in colored containers:
+- Background: Solid color (primary/secondary/accent)
+- Rounded: `rounded-lg` or `rounded-xl`
+- Size: 16-24px icons in 40-48px containers
+- White icon color for solid backgrounds
 
-### Profile/Job Creation Flow
-- Clean, centered form layout (max-w-2xl)
-- Progressive disclosure for advanced options
-- Real-time encryption status feedback
-- Clear "Save Draft" vs "Encrypt & Publish" actions
-
-### Match Detail View
-- Split layout: Left = match summary/score, Right = encrypted details with reveal options
-- Action bar at bottom: Contact, Request Full Reveal, Pass
+### Animation & Interaction
+- `hover-elevate` class for cards
+- Smooth opacity transitions on buttons
+- Hot module replacement (instant updates)
+- No aggressive animations, subtle only
 
 ---
 
-## Interaction Patterns
+## Page-Specific Layouts
 
-**Primary Actions**: Full-width buttons on mobile, inline on desktop
-**Secondary Actions**: Ghost/outline style buttons
-**Destructive Actions**: Always require confirmation modal
+### Landing Page
+**Hero Section**:
+- Two-column grid (text left, cards right)
+- Gradient accent badge at top
+- Large gradient headline
+- CTA buttons with icons
+- Offset card grid (4 cards in 2x2 with vertical shifts)
 
-**Loading States**: Skeleton loaders for data-heavy components, spinner for quick actions
+**How It Works**:
+- Side-by-side freelancer/employer cards
+- Numbered steps with colored circles
+- Gradient background washes
+- Icon headers in colored squares
 
-**Empty States**: Helpful illustrations + clear CTA (e.g., "No matches yet. Create your profile to get started")
+**Footer**:
+- Badges showing key features
+- Minimal text
+- Clean separator
 
-**Feedback**: Toast notifications (top-right) for success/error messages
+### Dashboards
+**Stat Cards Row**:
+- 3-column grid
+- Each with different color variant
+- Large numbers, uppercase labels
+- Icon in colored square
+
+**Content Cards**:
+- Hover effects
+- Encryption badges
+- Match scores with visual indicators
+- Colorful status badges
 
 ---
 
 ## Accessibility
 
-- All interactive elements have focus states (ring-2 ring-offset-2)
-- Maintain WCAG AA contrast ratios throughout
-- Semantic HTML for all form elements
+- WCAG AA contrast maintained despite vibrant colors
+- Focus rings use primary color
+- All interactive elements have clear hover states
+- Semantic HTML throughout
 - ARIA labels for icon-only buttons
-- Keyboard navigation support for all critical flows
+- Keyboard navigation fully supported
 
 ---
 
-## Images
+## Brand Personality
 
-**No hero images** - This is a functional application dashboard, not a marketing site.
+**What This Design Says**:
+- ✨ Innovative and forward-thinking
+- 🎨 Creative and human-centered
+- 💪 Confident and energetic
+- 🔐 Secure but approachable
+- 🌈 Vibrant and memorable
 
-**Potential Imagery**:
-- Empty state illustrations (simple line art showing encrypted data concepts)
-- Profile avatars (default geometric patterns if no user image)
-- Optional: Small decorative elements in onboarding flow only
+**What We Avoid**:
+- ❌ Corporate sterility
+- ❌ Generic SaaS templates
+- ❌ Overly serious/formal tone
+- ❌ Monochromatic boredom
+- ❌ AI-generated uniformity
 
-All imagery should be minimal and purposeful—the focus is on data and functionality.
+---
+
+## Implementation Notes
+
+### Color Usage in Code
+```css
+/* Primary purple */
+bg-primary text-primary border-primary
+
+/* Secondary teal */  
+bg-secondary text-secondary border-secondary
+
+/* Accent yellow */
+bg-accent text-accent border-accent
+
+/* Gradients */
+bg-gradient-to-r from-primary to-secondary
+bg-gradient-to-br from-primary/5 to-transparent
+```
+
+### Component Patterns
+- Always use `variant` prop on StatCard
+- Add `hover-elevate` to interactive cards
+- Use `border-l-4` for colorful accents
+- Gradients for hero elements and CTAs
+- Icons in colored rounded containers
+
+---
+
+This design system creates a memorable, human-feeling interface that stands out in the web3 space while maintaining professional credibility and accessibility.
